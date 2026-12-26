@@ -1,13 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { withBrowser } from "../src/browser.js";
-import { loadConfigFile } from "../src/config.js";
+import { UIPROOF_VERSION, loadConfigFile } from "../src/config.js";
 import { formatDiffForConsole } from "../src/format/console-formatter.js";
 import { runDiff } from "../src/runner/diff-runner.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DEMO_DIR = path.join(ROOT, "examples", "demo-app");
 const ASSETS_DIR = path.join(ROOT, "docs", "assets");
+
+const BRAND_MARK_SVG = `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8M16 3h3.5A1.5 1.5 0 0 1 21 4.5V8M21 16v3.5a1.5 1.5 0 0 1-1.5 1.5H16M8 21H4.5A1.5 1.5 0 0 1 3 19.5V16" stroke="#0C0C0E" stroke-width="1.75" stroke-linecap="square"/>
+  <path d="M12 7v2.5M12 14.5V17M7 12h2.5M14.5 12H17" stroke="#52525B" stroke-width="1.5" stroke-linecap="square"/>
+  <circle cx="12" cy="12" r="2.1" fill="#DC2626"/>
+</svg>`;
 
 async function main() {
   fs.mkdirSync(ASSETS_DIR, { recursive: true });
@@ -27,12 +33,12 @@ async function main() {
     outDir: tmpOut,
     proofStripPath,
     htmlReportPath,
-    title: "uiproof · Acme Cloud Billing PR #412 Proof Strip",
+    title: "uiproof / Acme Cloud Billing PR #412 Proof Strip",
   });
 
   console.log(formatDiffForConsole(report));
 
-  // Generate 1280x640 GitHub Social Preview PNG embedding the real proof-strip.png
+  // Generate 2026 Gallery Warm Alabaster 1280x640 GitHub Social Preview embedding the REAL upgraded proof-strip.png
   const proofStripB64 = fs.readFileSync(proofStripPath).toString("base64");
   const socialHtml = `<!doctype html>
 <html lang="en">
@@ -41,159 +47,171 @@ async function main() {
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
+    position: relative;
     width: 1280px;
     height: 640px;
     overflow: hidden;
-    background: radial-gradient(circle at 12% 18%, #172554 0%, #070b14 55%, #020617 100%);
-    color: #f8fafc;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background-color: #F7F6F2;
+    background-image:
+      linear-gradient(to right, rgba(12, 12, 14, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(12, 12, 14, 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+    color: #0C0C0E;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 44px 52px;
     display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 28px;
-    padding: 46px 52px;
+    grid-template-columns: 1.02fr 0.98fr;
+    gap: 40px;
     align-items: center;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
+  .reg-mark {
+    position: absolute;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 13px;
+    color: #A1A1AA;
+    line-height: 1;
+  }
+  .rm-tl { top: 18px; left: 22px; }
+  .rm-tr { top: 18px; right: 22px; }
+  .rm-bl { bottom: 18px; left: 22px; }
+  .rm-br { bottom: 18px; right: 22px; }
   .left {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 20px;
   }
-  .badge-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-  .pill {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12.5px;
-    font-weight: 700;
-    padding: 6px 12px;
-    border-radius: 999px;
-  }
-  .pill-shield {
-    background: rgba(14, 165, 233, 0.16);
-    border: 1px solid rgba(56, 189, 248, 0.45);
-    color: #bae6fd;
-  }
-  .pill-mit {
-    background: rgba(16, 185, 129, 0.16);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
-  }
-  .title-line {
+  .brand-line {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 13px;
   }
-  .logo {
-    width: 52px;
-    height: 52px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #2563eb 0%, #10b981 100%);
-    display: grid;
-    place-items: center;
-    font-weight: 900;
+  .brand-name {
     font-size: 24px;
-    color: #fff;
+    font-weight: 800;
     letter-spacing: -0.04em;
-    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.35);
+    color: #0C0C0E;
+  }
+  .brand-meta {
+    margin-left: 4px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #52525B;
+    border: 1px solid #CEC9BE;
+    background: #FFFFFF;
+    padding: 4px 9px;
   }
   h1 {
-    font-size: 54px;
-    font-weight: 900;
-    letter-spacing: -0.04em;
-    line-height: 1;
+    font-size: 52px;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 1.03;
+    color: #0C0C0E;
   }
-  .tagline {
-    font-size: 21.5px;
-    font-weight: 600;
-    line-height: 1.38;
-    color: #cbd5e1;
-    max-width: 585px;
-  }
-  .tagline strong { color: #ffffff; }
-  .checks {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 6px;
-  }
-  .chk {
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 10px;
-    padding: 11px 14px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: #e2e8f0;
-  }
-  .chk span {
-    display: block;
-    font-family: ui-monospace, Menlo, monospace;
-    font-size: 11.5px;
+  .lead {
+    font-size: 18px;
     font-weight: 500;
-    color: #38bdf8;
-    margin-top: 2px;
+    line-height: 1.48;
+    color: #52525B;
+    max-width: 540px;
   }
-  .cmd {
-    margin-top: 4px;
-    background: #020617;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 10px;
-    padding: 12px 16px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13.5px;
-    color: #a7f3d0;
-  }
-  .right {
-    position: relative;
-    height: 100%;
+  .spec-list {
+    border-top: 1px solid #CEC9BE;
+    border-bottom: 1px solid #CEC9BE;
+    padding: 16px 0;
     display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+  .spec-row {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .spec-idx { color: #DC2626; font-weight: 700; }
+  .spec-key { color: #0C0C0E; font-weight: 700; }
+  .spec-val { color: #52525B; }
+  .cmd-line {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
+    background: #FFFFFF;
+    border: 1px solid #CEC9BE;
+    padding: 10px 14px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    color: #0C0C0E;
+    width: fit-content;
   }
-  .preview-frame {
-    width: 100%;
-    border-radius: 14px;
+  .cmd-prompt { color: #DC2626; font-weight: 700; margin-right: 8px; }
+  .right {
+    height: 552px;
+    background: #EFECE6;
+    border: 1px solid #CEC9BE;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .right-caption {
+    display: flex;
+    justify-content: space-between;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #52525B;
+    text-transform: uppercase;
+  }
+  .right-caption .pass { color: #15803D; }
+  .preview-well {
+    flex: 1;
     overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.32);
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
-    background: #090e1a;
+    background: #09090B;
+    border: 1px solid #27272A;
   }
-  .preview-frame img {
+  .preview-well img {
     display: block;
     width: 100%;
-    height: auto;
-    max-height: 540px;
+    height: 100%;
     object-fit: cover;
     object-position: top center;
   }
 </style>
 </head>
 <body>
+  <span class="reg-mark rm-tl">+</span>
+  <span class="reg-mark rm-tr">+</span>
+  <span class="reg-mark rm-bl">+</span>
+  <span class="reg-mark rm-br">+</span>
+
   <div class="left">
-    <div class="badge-row">
-      <span class="pill pill-shield">🛡 Post-PixelLeak Privacy Shield ON</span>
-      <span class="pill pill-mit">MIT · MCP · CLI</span>
+    <div class="brand-line">
+      ${BRAND_MARK_SVG}
+      <span class="brand-name">uiproof</span>
+      <span class="brand-meta">v${UIPROOF_VERSION} · MIT · MCP</span>
     </div>
-    <div class="title-line">
-      <div class="logo">ui</div>
-      <h1>uiproof</h1>
+    <h1>Stop letting Coding Agents lie about UI.</h1>
+    <p class="lead">Local-first interactive visual verification &amp; Post-PixelLeak PR proof gate for Claude Code, Codex &amp; Cursor.</p>
+    <div class="spec-list">
+      <div class="spec-row"><span class="spec-idx">01</span><span class="spec-key">INTERACTIVE PROBE</span><span class="spec-val">dx/dy modal · 390px overflow · z-index</span></div>
+      <div class="spec-row"><span class="spec-idx">02</span><span class="spec-key">&lt;400-TOKEN AGENT JSON</span><span class="spec-val">vs 40,000 vision image tokens</span></div>
+      <div class="spec-row"><span class="spec-idx">03</span><span class="spec-key">POST-PIXELLEAK SHIELD</span><span class="spec-val">auto PII redaction · zero uploads</span></div>
     </div>
-    <p class="tagline">
-      Stop letting Coding Agents lie that <strong>“the modal is centered”</strong> — or leak internal screenshots to public repos.
-    </p>
-    <div class="checks">
-      <div class="chk">Interactive Browser Probe<span>dx/dy modal · overflow · z-index</span></div>
-      <div class="chk">&lt;400-Token Agent Output<span>vs 40k vision tokens</span></div>
-      <div class="chk">Auto PII Redaction<span>emails · API keys · JWTs · phones</span></div>
-      <div class="chk">Before / After / Diff Proof<span>Retina PNG + offline HTML report</span></div>
-    </div>
-    <div class="cmd">$ npx uiproof diff before.html after.html --steps "click:#open-modal"</div>
+    <div class="cmd-line"><span class="cmd-prompt">$</span>npx uiproof diff before.html after.html --steps "click:#open-modal"</div>
   </div>
+
   <div class="right">
-    <div class="preview-frame">
+    <div class="right-caption">
+      <span>FIG. 01 · REAL PROOF STRIP</span>
+      <span class="pass">PASS · 7 VERIFIED FIXED</span>
+    </div>
+    <div class="preview-well">
       <img src="data:image/png;base64,${proofStripB64}" alt="Real uiproof proof strip" />
     </div>
   </div>
@@ -212,10 +230,9 @@ async function main() {
     }
   });
 
-  // Clean up temporary directory
   fs.rmSync(tmpOut, { recursive: true, force: true });
 
-  console.log(`\nGenerated real assets:`);
+  console.log(`\nGenerated real 2026 Gallery Proof-Sheet assets:`);
   console.log(`  - ${proofStripPath}`);
   console.log(`  - ${htmlReportPath}`);
   console.log(`  - ${socialOut}`);

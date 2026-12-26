@@ -3,213 +3,637 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>uiproof — Local-First Interactive Visual Proof &amp; Post-PixelLeak PR Gate for Coding Agents</title>
-<meta name="description" content="Stop letting Coding Agents lie that 'the modal is centered' — or leak internal screenshots to public repos. Local-first interactive browser verification, automatic PII redaction, <400-token repair output, and Retina Before/After/Diff PR proof strips." />
+<title>uiproof — Local-First Interactive Visual Verification &amp; Post-PixelLeak PR Proof Gate</title>
+<meta name="description" content="Stop letting Coding Agents lie that 'the modal is centered' — or leak internal screenshots to public repos. Local-first interactive browser probing, automatic PII redaction, <400-token repair output, and Retina PR proof strips." />
 <meta property="og:title" content="uiproof — Stop Letting Coding Agents Lie About UI" />
 <meta property="og:description" content="Local-first interactive visual verification &amp; Post-PixelLeak PR proof gate for Claude Code, Codex &amp; Cursor." />
 <meta property="og:image" content="https://xixihhhh.github.io/uiproof/assets/social-preview.png" />
 <meta name="twitter:card" content="summary_large_image" />
+<script>
+  (function() {
+    try {
+      var saved = localStorage.getItem("uiproof-site-theme");
+      if (saved === "dark" || saved === "light") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    } catch (_) {}
+  })();
+</script>
 <style>
   :root {
-    --bg: #060a13;
-    --surface: #0d1424;
-    --surface-2: #131d33;
-    --border: rgba(148, 163, 184, 0.2);
-    --text: #f8fafc;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --pass: #10b981;
-    --fail: #f43f5e;
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --well: #EFECE6;
+    --hairline: #E2DFD7;
+    --hairline-strong: #CEC9BE;
+    --ink: #0C0C0E;
+    --ink-2: #52525B;
+    --muted: #71717A;
+    --vermilion: #DC2626;
+    --forest: #15803D;
+    --amber: #B45309;
+    --specimen-bg: #111113;
+    --specimen-border: #27272A;
+    --specimen-ink: #FAFAFA;
+    --specimen-muted: #A1A1AA;
+  }
+  [data-theme="dark"] {
+    --bg: #09090B;
+    --surface: #111113;
+    --well: #18181B;
+    --hairline: rgba(255, 255, 255, 0.09);
+    --hairline-strong: rgba(255, 255, 255, 0.18);
+    --ink: #FAFAFA;
+    --ink-2: #A1A1AA;
+    --muted: #71717A;
+    --vermilion: #EF4444;
+    --forest: #4ADE80;
+    --amber: #F59E0B;
+    --specimen-bg: #09090B;
+    --specimen-border: rgba(255, 255, 255, 0.12);
+    --specimen-ink: #FAFAFA;
+    --specimen-muted: #A1A1AA;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
   body {
-    background: radial-gradient(circle at 18% 0%, #172554 0%, var(--bg) 42%);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    line-height: 1.6;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+    transition: background 150ms ease, color 150ms ease;
   }
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  nav {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 20px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 30;
+    background: var(--bg);
+    border-bottom: 1px solid var(--hairline);
   }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #fff; }
-  .mark {
-    width: 32px; height: 32px; border-radius: 9px;
-    background: linear-gradient(135deg, #2563eb, #10b981);
-    display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff;
+  .nav-inner {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    min-height: 62px;
   }
-  .nav-links { display: flex; gap: 16px; align-items: center; font-size: 14px; font-weight: 600; flex-wrap: wrap; }
-  .nav-links a { color: #cbd5e1; display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px; }
-  .nav-links a:hover { color: #fff; text-decoration: none; }
-  .hero { padding: 64px 0 40px; text-align: center; }
-  .pills { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
-  .pill {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700;
-    padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 16px; letter-spacing: -0.03em; min-height: 36px;
   }
-  .pill-shield { background: rgba(14, 165, 233, 0.14); border-color: rgba(56, 189, 248, 0.4); color: #bae6fd; }
-  .pill-mit { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7; }
+  .brand-ver {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; font-weight: 500; color: var(--muted);
+    padding: 2px 6px; border: 1px solid var(--hairline);
+  }
+  .nav-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .nav-link {
+    display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px;
+    font-size: 13.5px; font-weight: 500; color: var(--ink-2);
+    transition: color 150ms ease;
+  }
+  .nav-link:hover { color: var(--ink); }
+  .theme-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 36px; padding: 0 12px; margin-left: 6px;
+    border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.04em; cursor: pointer;
+    transition: border-color 150ms ease, background 150ms ease;
+  }
+  .theme-toggle:hover { background: var(--well); }
+
+  /* Asymmetric Editorial Hero */
+  .hero {
+    padding: 64px 0 56px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .hero-grid {
+    display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 40px; align-items: start;
+  }
+  .hero-grid > * { min-width: 0; }
+  @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; gap: 32px; } }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-2); padding-bottom: 14px;
+  }
+  .eyebrow svg { color: var(--forest); flex-shrink: 0; }
   h1 {
-    font-size: clamp(32px, 5vw, 54px); font-weight: 900; letter-spacing: -0.04em; line-height: 1.08;
-    max-width: 880px; margin: 0 auto 18px;
+    font-size: clamp(36px, 4.7vw, 58px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.04;
+    color: var(--ink);
+    margin-bottom: 20px;
   }
-  .sub {
-    font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 auto 28px;
+  .hero-lead {
+    font-size: 17px; line-height: 1.6; color: var(--ink-2); max-width: 560px; margin-bottom: 28px;
   }
-  .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 34px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
   .btn {
-    display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px;
-    font-size: 14.5px; font-weight: 700; border: 1px solid transparent; transition: transform 0.15s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 20px; font-size: 14px; font-weight: 600;
+    letter-spacing: -0.01em; cursor: pointer;
+    transition: transform 150ms ease, background 150ms ease, border-color 150ms ease;
   }
-  .btn:hover { text-decoration: none; transform: translateY(-1px); }
-  .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; }
-  .btn-emerald { background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
-  .btn-ghost { background: var(--surface); border-color: var(--border); color: #e2e8f0; }
-  .cmd-bar {
-    display: inline-block; max-width: 100%; overflow-x: auto; text-align: left;
-    background: #020617; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 12px;
-    padding: 13px 20px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: #a7f3d0;
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: var(--ink); color: var(--bg); border: 1px solid var(--ink);
   }
-  .proof-section { padding: 24px 0 56px; }
-  .proof-card {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
-    padding: 18px; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  .btn-secondary {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--hairline-strong);
   }
-  .proof-meta {
+  .btn-secondary:hover { background: var(--well); }
+
+  .cmd-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--surface); border: 1px solid var(--hairline-strong);
+    padding: 6px 6px 6px 14px; width: 100%; max-width: 580px; min-width: 0;
+  }
+  .cmd-strip code {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12px;
+    color: var(--ink); overflow-x: auto; white-space: nowrap; min-width: 0; flex: 1;
+  }
+  .cmd-copy {
+    flex-shrink: 0; min-height: 36px; padding: 0 12px;
+    border: 1px solid var(--hairline); background: var(--well); color: var(--ink);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: background 150ms ease;
+  }
+  .cmd-copy:hover { border-color: var(--hairline-strong); }
+
+  /* Right Hero Specimen: Real <400-Token Terminal Output */
+  .specimen {
+    position: relative;
+    background: var(--specimen-bg);
+    color: var(--specimen-ink);
+    border: 1px solid var(--specimen-border);
+  }
+  .specimen-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 11px 16px; border-bottom: 1px solid var(--specimen-border);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--specimen-muted);
+  }
+  .specimen-tag { color: #EF4444; font-weight: 700; letter-spacing: 0.05em; }
+  .specimen-body {
+    padding: 16px; overflow-x: auto;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.6;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .sp-line { white-space: pre; }
+  .sp-gap { height: 6px; }
+  .ln-fail { color: #F87171; font-weight: 600; }
+  .ln-shield { color: #4ADE80; }
+  .ln-dim { color: #A1A1AA; }
+  .ln-fix { color: #E4E4E7; }
+  .specimen-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 16px; border-top: 1px solid var(--specimen-border);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 10.5px; color: #71717A;
+  }
+
+  /* Proof Strip Gallery Mat */
+  .section { padding: 64px 0; border-bottom: 1px solid var(--hairline); }
+  .section-kicker {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 8px;
+  }
+  .section-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px;
+    margin-bottom: 24px;
+  }
+  .section-head h2 {
+    font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.12;
+  }
+  .gallery-mat {
+    background: var(--surface); border: 1px solid var(--hairline);
+  }
+  .mat-bar {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
-    padding: 4px 8px 16px; font-size: 13px; color: var(--muted);
+    padding: 12px 18px; border-bottom: 1px solid var(--hairline);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--ink-2);
   }
-  .proof-card img { display: block; width: 100%; height: auto; border-radius: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0 56px; }
-  .feat {
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+  .mat-link {
+    display: inline-flex; align-items: center; min-height: 36px; font-weight: 600; color: var(--ink);
+    border-bottom: 1px solid var(--ink); padding-bottom: 1px;
   }
-  .feat h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-  .feat p { font-size: 14px; color: var(--muted); }
-  .section-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 14px; }
-  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); margin-bottom: 56px; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
-  th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #cbd5e1; }
-  .yes { color: #34d399; font-weight: 700; }
-  .no { color: #64748b; }
-  pre {
-    background: #020617; border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13px; color: #e2e8f0; margin-bottom: 48px;
+  .mat-well {
+    padding: 16px; background: var(--well);
   }
+  .mat-well img { display: block; width: 100%; height: auto; border: 1px solid var(--specimen-border); }
+
+  /* Shared 1px Hairline Swiss Bento Grid (ZERO floating cards) */
+  .bento-frame {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    background: var(--hairline); gap: 1px; border: 1px solid var(--hairline);
+  }
+  @media (max-width: 720px) { .bento-frame { grid-template-columns: 1fr; } }
+  .bento-cell {
+    position: relative; background: var(--surface); padding: 28px;
+  }
+  .cell-num {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cell-num .reg { color: var(--hairline-strong); }
+  .bento-cell h3 {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.025em; margin-bottom: 8px;
+  }
+  .bento-cell p { font-size: 14.5px; color: var(--ink-2); line-height: 1.6; }
+  .bento-cell code {
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12.5px;
+    background: var(--well); padding: 1px 5px; border: 1px solid var(--hairline);
+  }
+
+  /* Interactive Setup Tabs */
+  .setup-box { border: 1px solid var(--hairline); background: var(--surface); }
+  .setup-tabs {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--hairline); background: var(--bg);
+  }
+  .tab-list { display: flex; flex-wrap: wrap; }
+  .tab-btn {
+    min-height: 44px; padding: 0 18px; border: 0; border-right: 1px solid var(--hairline);
+    background: transparent; color: var(--ink-2);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 150ms ease, color 150ms ease;
+  }
+  .tab-btn:hover { background: var(--well); color: var(--ink); }
+  .tab-btn.active { background: var(--surface); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .setup-copy {
+    margin: 4px 10px; min-height: 36px; padding: 0 14px;
+    border: 1px solid var(--hairline-strong); background: var(--surface); color: var(--ink);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 600;
+    cursor: pointer;
+  }
+  .setup-copy:hover { background: var(--well); }
+  .setup-panel { display: none; }
+  .setup-panel.active { display: block; }
+  .setup-panel pre {
+    background: var(--specimen-bg); color: var(--specimen-ink);
+    padding: 20px; overflow-x: auto;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; line-height: 1.65;
+  }
+
+  /* Comparison Matrix */
+  .matrix-wrap { overflow-x: auto; border: 1px solid var(--hairline); background: var(--surface); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--hairline); }
+  tr:last-child td { border-bottom: 0; }
+  th {
+    background: var(--bg); color: var(--muted);
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em;
+  }
+  .col-uiproof { font-weight: 700; color: var(--ink); background: rgba(21, 128, 61, 0.04); }
+  .c-yes { color: var(--forest); font-weight: 700; font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .c-no { color: var(--muted); font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 12.5px; }
+
+  /* Footer */
   footer {
-    border-top: 1px solid rgba(148, 163, 184, 0.14); padding: 28px 0 48px;
-    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted);
+    padding: 36px 0 56px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--muted);
+  }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+  .foot-links a { display: inline-flex; align-items: center; min-height: 36px; }
+  .foot-links a:hover { color: var(--ink); }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .hero { padding: 36px 0 36px; }
+    .section { padding: 44px 0; }
+    .bento-cell { padding: 20px; }
+    .nav-link.hide-sm, .brand-ver { display: none; }
   }
 </style>
 </head>
 <body>
-  <div class="wrap">
-    <nav>
+  <header>
+    <div class="wrap nav-inner">
       <a class="brand" href="./">
-        <span class="mark">ui</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8M16 3h3.5A1.5 1.5 0 0 1 21 4.5V8M21 16v3.5a1.5 1.5 0 0 1-1.5 1.5H16M8 21H4.5A1.5 1.5 0 0 1 3 19.5V16" stroke="currentColor" stroke-width="1.75" stroke-linecap="square"/>
+          <path d="M12 7v2.5M12 14.5V17M7 12h2.5M14.5 12H17" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" opacity="0.5"/>
+          <circle cx="12" cy="12" r="2" fill="#DC2626"/>
+        </svg>
         <span>uiproof</span>
+        <span class="brand-ver">v0.1.1</span>
       </a>
-      <div class="nav-links">
-        <a href="assets/demo-report.html">Live Interactive Report</a>
-        <a href="https://github.com/xixihhhh/uiproof#quick-start">Quick Start</a>
-        <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
-      </div>
-    </nav>
+      <nav class="nav-right" aria-label="Primary">
+        <a class="nav-link" href="assets/demo-report.html">Live Report</a>
+        <a class="nav-link hide-sm" href="#install">MCP &amp; CLI</a>
+        <a class="nav-link hide-sm" href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">中文</a>
+        <a class="nav-link" href="https://github.com/xixihhhh/uiproof">GitHub</a>
+        <button class="theme-toggle" id="site-theme-toggle" type="button">Dark</button>
+      </nav>
+    </div>
+  </header>
 
+  <main>
     <section class="hero">
-      <div class="pills">
-        <span class="pill pill-shield">🛡 Post-PixelLeak Privacy Shield ON by Default</span>
-        <span class="pill pill-mit">MIT License · CLI + Stdio MCP + Agent Skill</span>
-      </div>
-      <h1>Stop letting Coding Agents lie that “the modal is centered.”</h1>
-      <p class="sub">
-        Local-first interactive visual verification &amp; PR proof gate for Claude Code, Codex, and Cursor.
-        Catches off-center modals, 390px overflow, z-index occlusion, and redacts PII before a single pixel hits disk.
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="assets/demo-report.html">Open Live Interactive Swipe Report →</a>
-        <a class="btn btn-emerald" href="https://github.com/xixihhhh/uiproof">View on GitHub ★</a>
-        <a class="btn btn-ghost" href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">中文文档</a>
-      </div>
-      <div class="cmd-bar">$ npx uiproof diff before.html after.html --steps "click:#open-upgrade-modal"</div>
-    </section>
-
-    <section class="proof-section">
-      <div class="proof-card">
-        <div class="proof-meta">
-          <span><strong>Real output</strong> generated by running <code>uiproof diff</code> on <code>examples/demo-app/</code> (Desktop 1440×900 + Mobile 390×844)</span>
-          <a href="assets/demo-report.html">Inspect full swipe comparison HTML ↗</a>
+      <div class="wrap hero-grid">
+        <div>
+          <div class="eyebrow">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 1.5L2.5 3.75V7.8c0 3.35 2.35 5.8 5.5 6.7 3.15-.9 5.5-3.35 5.5-6.7V3.75L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M5.75 8.1l1.55 1.55 3.1-3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="round"/>
+            </svg>
+            <span>Post-PixelLeak Proof Gate · MIT · Local-First</span>
+          </div>
+          <h1>Stop letting Coding Agents lie about UI.</h1>
+          <p class="hero-lead">
+            Deterministic interactive browser verification and PR visual proof for Claude Code, Codex, and Cursor.
+            Catches off-center modals, 390px overflow, and z-index occlusion in under 400 tokens — while redacting PII before capture.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="assets/demo-report.html">Open Interactive Swipe Report →</a>
+            <a class="btn btn-secondary" href="https://github.com/xixihhhh/uiproof">Star on GitHub</a>
+          </div>
+          <div class="cmd-strip">
+            <code id="hero-cmd">npx uiproof diff before.html after.html --steps "click:#open-modal"</code>
+            <button class="cmd-copy" id="hero-copy" type="button">Copy</button>
+          </div>
         </div>
-        <img src="assets/proof-strip.png" alt="Real uiproof Before/After/Diff contact-sheet strip showing 3 caught UI bugs fixed and PII redacted" />
+
+        <aside class="specimen" aria-label="Sample uiproof agent output">
+          <div class="specimen-head">
+            <span>uiproof check --format agent</span>
+            <span class="specimen-tag">EXIT 1 · 312 TOKENS</span>
+          </div>
+          <div class="specimen-body">
+            <div class="sp-line ln-fail">UIPROOF FAIL | errors=7 warnings=0</div>
+            <div class="sp-line ln-shield">PRIVACY: Redacted 4 emails, 2 API tokens, 2 phones</div>
+            <div class="sp-gap" aria-hidden="true"></div>
+            <div class="sp-line ln-fail">- [ERROR][modal-centering] desktop :: #upgrade-modal</div>
+            <div class="sp-line ln-dim">  dx:+230 dy:+131 transformConflict=true</div>
+            <div class="sp-line ln-fix">  fix: fixed inset-0 flex items-center justify-center</div>
+            <div class="sp-gap" aria-hidden="true"></div>
+            <div class="sp-line ln-fail">- [ERROR][pointer-occlusion] desktop,mobile :: #export-btn</div>
+            <div class="sp-line ln-dim">  occludedBy=div.promo-hitbox-overlay zIndex:25</div>
+            <div class="sp-line ln-fix">  fix: Add pointer-events: none to decorative overlay</div>
+            <div class="sp-gap" aria-hidden="true"></div>
+            <div class="sp-line ln-fail">- [ERROR][horizontal-overflow] mobile(390x844) :: #usage-card</div>
+            <div class="sp-line ln-dim">  overflowPx=146 width:520px</div>
+            <div class="sp-line ln-fix">  fix: Replace fixed width with max-width: 100% / min-w-0</div>
+          </div>
+          <div class="specimen-foot">
+            <span>DESKTOP 1440×900 + MOBILE 390×844</span>
+            <span>VS ~40,000 VISION TOKENS</span>
+          </div>
+        </aside>
       </div>
     </section>
 
-    <h2 class="section-title">Why developers switch to uiproof</h2>
-    <div class="grid">
-      <div class="feat">
-        <h3>Interactive, not just static</h3>
-        <p>Clicks triggers, fills forms, hovers popovers, and verifies post-interaction dialogs for exact <code>dx/dy</code> centering offsets and Tailwind <code>translate</code> / Framer Motion <code>transform</code> collisions.</p>
+    <section class="section">
+      <div class="wrap">
+        <div class="section-kicker">Specimen 01 / Real Output</div>
+        <div class="section-head">
+          <h2>Before, After, and Pixel Diff in one verified sheet.</h2>
+        </div>
+        <div class="gallery-mat">
+          <div class="mat-bar">
+            <span>FIG. 01 · REAL OUTPUT OF <code>uiproof diff</code> ON <code>examples/demo-app/</code></span>
+            <a class="mat-link" href="assets/demo-report.html">Inspect Live Swipe Slider HTML ↗</a>
+          </div>
+          <div class="mat-well">
+            <img src="assets/proof-strip.png" alt="Real uiproof Retina contact-sheet proof strip comparing broken before and verified after states across Desktop and Mobile with automatic PII redaction" />
+          </div>
+        </div>
       </div>
-      <div class="feat">
-        <h3>Post-PixelLeak Privacy Shield</h3>
-        <p>Automatically masks emails, phone numbers, API keys (<code>sk-*</code>, <code>ghp_*</code>, <code>AKIA*</code>), JWTs, passwords, and <code>[data-private]</code> blocks in-DOM before capture. Zero cloud uploads.</p>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-kicker">Architecture / 04 Pillars</div>
+        <div class="section-head">
+          <h2>Built for real interactions and zero screenshot leaks.</h2>
+        </div>
+        <div class="bento-frame">
+          <article class="bento-cell">
+            <div class="cell-num"><span>01 / INTERACTIVE GEOMETRY</span><span class="reg">+</span></div>
+            <h3>Probes after clicks, not just static loads</h3>
+            <p>Runs <code>click</code>, <code>fill</code>, <code>hover</code>, and <code>press</code> steps before computing exact <code>dx/dy</code> modal offsets, Tailwind <code>translate</code> / Framer <code>transform</code> collisions, and <code>elementsFromPoint</code> pointer occlusion.</p>
+          </article>
+          <article class="bento-cell">
+            <div class="cell-num"><span>02 / POST-PIXELLEAK PRIVACY</span><span class="reg">+</span></div>
+            <h3>Auto-redacts PII in-DOM before rasterization</h3>
+            <p>Masks emails, phone numbers, API tokens (<code>sk-*</code>, <code>ghp_*</code>, <code>AKIA*</code>), JWTs, passwords, and <code>[data-private]</code> blocks prior to capture — zero raw pixels enter the PNG, zero cloud uploads ever happen.</p>
+          </article>
+          <article class="bento-cell">
+            <div class="cell-num"><span>03 / AGENT TOKEN BUDGET</span><span class="reg">+</span></div>
+            <h3>Under 400 tokens to fix 3 bugs in 1 turn</h3>
+            <p>Replaces 40k-token vision loops with deterministic selectors, computed CSS snapshots, pixel deltas, and exact repair hints via CLI <code>--format agent</code> or the built-in 4-tool stdio MCP server.</p>
+          </article>
+          <article class="bento-cell">
+            <div class="cell-num"><span>04 / ZERO NATIVE FRICTION</span><span class="reg">+</span></div>
+            <h3>Pure JS diffing + system Chrome auto-detect</h3>
+            <p>Reuses installed Chrome, Edge, or Chromium with zero forced 300MB downloads, composites crisp Retina strips inside Playwright with zero C++ native addons, and writes 100% offline swipe HTML reports.</p>
+          </article>
+        </div>
       </div>
-      <div class="feat">
-        <h3>&lt;400-Token Repair Payloads</h3>
-        <p>Replaces 40,000-token screenshot prompts with exact selectors, pixel deltas, offending CSS snapshots, and fix hints so Claude Code / Codex fixes bugs in 1 turn.</p>
+    </section>
+
+    <section class="section" id="install">
+      <div class="wrap">
+        <div class="section-kicker">Integration / 10 Seconds</div>
+        <div class="section-head">
+          <h2>Drop straight into your Coding Agent or CI gate.</h2>
+        </div>
+        <div class="setup-box">
+          <div class="setup-tabs">
+            <div class="tab-list" role="tablist">
+              <button class="tab-btn active" data-setup="mcp" type="button">Claude Code / Cursor / Codex MCP</button>
+              <button class="tab-btn" data-setup="cli" type="button">CLI Quick Check</button>
+              <button class="tab-btn" data-setup="ci" type="button">Private GitHub Actions</button>
+            </div>
+            <button class="setup-copy" id="setup-copy-btn" type="button">Copy Snippet</button>
+          </div>
+
+          <div class="setup-panel active" data-setup-panel="mcp">
+<pre>{
+  "mcpServers": {
+    "uiproof": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "--package",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz",
+        "uiproof",
+        "mcp"
+      ]
+    }
+  }
+}</pre>
+          </div>
+
+          <div class="setup-panel" data-setup-panel="cli">
+<pre># 1. Fast &lt;400-token geometric check across Desktop 1440×900 + Mobile 390×844
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz \
+  uiproof check http://localhost:3000 \
+  --steps "click:#open-upgrade-modal" \
+  --format agent
+
+# 2. Generate local Retina proof-strip.png + offline interactive swipe report.html
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz \
+  uiproof diff http://localhost:3000/before http://localhost:3000/after \
+  --steps "click:#open-upgrade-modal" \
+  --out .uiproof</pre>
+          </div>
+
+          <div class="setup-panel" data-setup-panel="ci">
+<pre>name: UI Proof Gate
+on: [pull_request]
+jobs:
+  uiproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx playwright-core install --with-deps chromium
+      - run: npx uiproof check http://localhost:3000 --steps "click:#open-modal" --out .uiproof --format agent
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: uiproof-artifacts, path: .uiproof/, retention-days: 14 }</pre>
+          </div>
+        </div>
       </div>
-      <div class="feat">
-        <h3>Zero Native Build Hazards</h3>
-        <p>Auto-detects installed Chrome/Edge/Chromium (no forced 300MB download) and uses pure-JS <code>pixelmatch</code> + offscreen Retina compositing — works identically on macOS, Linux, and Windows.</p>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-kicker">Comparison / Proof Gate Matrix</div>
+        <div class="section-head">
+          <h2>How uiproof compares.</h2>
+        </div>
+        <div class="matrix-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th class="col-uiproof">uiproof</th>
+                <th>renderlint</th>
+                <th>proofshot</th>
+                <th>Percy / Chromatic</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Interactive steps + modal centering (<code>dx/dy</code>)</td>
+                <td class="col-uiproof c-yes">✓ Built-in</td>
+                <td class="c-no">Static only</td>
+                <td class="c-no">Unmaintained</td>
+                <td class="c-no">Manual stories</td>
+              </tr>
+              <tr>
+                <td>Z-index / pointer occlusion (<code>elementsFromPoint</code>)</td>
+                <td class="col-uiproof c-yes">✓ Built-in</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+              </tr>
+              <tr>
+                <td>Post-PixelLeak auto PII &amp; secret redaction</td>
+                <td class="col-uiproof c-yes">✓ ON by default</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">Cloud upload</td>
+              </tr>
+              <tr>
+                <td>100% local-first (zero external image uploads)</td>
+                <td class="col-uiproof c-yes">✓ Guaranteed</td>
+                <td class="c-yes">✓ Local</td>
+                <td class="c-no">Uploads to GH</td>
+                <td class="c-no">SaaS cloud</td>
+              </tr>
+              <tr>
+                <td>&lt;400-token structured Coding Agent repair payload</td>
+                <td class="col-uiproof c-yes">✓ Built-in</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+              </tr>
+              <tr>
+                <td>Built-in stdio MCP Server (4 tools)</td>
+                <td class="col-uiproof c-yes">✓ uiproof mcp</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>MIT LICENSE · UIPROOF v0.1.1 · BY @XIXIHHHH</span>
+    <div class="foot-links">
+      <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
+      <a href="assets/demo-report.html">Live Interactive Report</a>
+      <a href="https://github.com/xixihhhh/uiproof/blob/main/SECURITY.md">Security Policy</a>
+      <a href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">简体中文</a>
     </div>
+  </footer>
 
-    <h2 class="section-title">How uiproof compares</h2>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Capability</th>
-            <th>uiproof</th>
-            <th>renderlint</th>
-            <th>proofshot</th>
-            <th>Percy / Chromatic</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td>Interactive clicks &amp; modal centering probe (<code>dx/dy</code>)</td><td class="yes">✓ Yes</td><td class="no">Static only</td><td class="no">Unmaintained</td><td class="no">Manual stories</td></tr>
-          <tr><td>Post-PixelLeak automatic PII &amp; secret redaction</td><td class="yes">✓ ON by default</td><td class="no">No</td><td class="no">No</td><td class="no">Cloud upload</td></tr>
-          <tr><td>100% local-first (zero third-party image uploads)</td><td class="yes">✓ Guaranteed</td><td class="yes">✓ Yes</td><td class="no">Uploads to GH</td><td class="no">SaaS cloud</td></tr>
-          <tr><td>&lt;400-token structured Coding Agent repair output</td><td class="yes">✓ Built-in</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
-          <tr><td>Retina Before/After/Diff strip + offline swipe HTML</td><td class="yes">✓ Single command</td><td class="no">No</td><td class="no">Raw screenshots</td><td class="no">Hosted UI</td></tr>
-          <tr><td>Built-in stdio MCP Server (4 tools)</td><td class="yes">✓ <code>uiproof mcp</code></td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
-        </tbody>
-      </table>
-    </div>
+<script>
+  const themeBtn = document.getElementById("site-theme-toggle");
+  const syncTheme = () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (themeBtn) themeBtn.textContent = isDark ? "Light" : "Dark";
+  };
+  syncTheme();
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("uiproof-site-theme", next); } catch (_) {}
+      syncTheme();
+    });
+  }
 
-    <h2 class="section-title">Real &lt;400-token agent output</h2>
-    <pre>UIPROOF FAIL | errors=7 warnings=0 | target=examples/demo-app/before-broken.html
-PRIVACY: Redacted 4 emails, 2 API tokens, 2 phone numbers before capture
-- [ERROR][pointer-occlusion] desktop(1440x900),mobile(390x844) :: #export-invoices-btn [occludedBy=div.promo-hitbox-overlay] css={position:absolute; zIndex:25}
-  cause: #export-invoices-btn click occluded by div.promo-hitbox-overlay
-  fix: Add pointer-events: none to decorative overlay div.promo-hitbox-overlay, or raise z-index on #export-invoices-btn.
-- [ERROR][modal-centering] desktop(1440x900) :: #upgrade-modal [dx=230 dy=131 transformConflict=true] css={position:fixed; transform:matrix(1, 0, 0, 1, 0, 0); zIndex:50}
-  cause: Dialog #upgrade-modal off-center (dx:+230px, dy:+131px)
-  fix: Center #upgrade-modal with a flex/grid viewport wrapper (fixed inset-0 flex items-center justify-center).
-- [ERROR][horizontal-overflow] mobile(390x844) :: #usage-metrics-card [overflowPx=146] css={position:relative; width:520px}
-  cause: Horizontal overflow +146px at 390px viewport
-  fix: Replace fixed width/min-width on #usage-metrics-card with max-width: 100% / min-w-0.</pre>
+  const heroCopy = document.getElementById("hero-copy");
+  if (heroCopy) {
+    heroCopy.addEventListener("click", async () => {
+      const text = document.getElementById("hero-cmd")?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        heroCopy.textContent = "Copied";
+        setTimeout(() => { heroCopy.textContent = "Copy"; }, 1400);
+      } catch (_) {}
+    });
+  }
 
-    <footer>
-      <span>MIT Licensed · Built by <a href="https://github.com/xixihhhh">@xixihhhh</a></span>
-      <span><a href="https://github.com/xixihhhh/uiproof">GitHub</a> · <a href="assets/demo-report.html">Interactive Demo Report</a> · <a href="https://github.com/xixihhhh/uiproof/blob/main/SECURITY.md">Security Policy</a></span>
-    </footer>
-  </div>
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-setup");
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll(".setup-panel").forEach((p) =>
+        p.classList.toggle("active", p.getAttribute("data-setup-panel") === key)
+      );
+    });
+  });
+
+  const setupCopy = document.getElementById("setup-copy-btn");
+  if (setupCopy) {
+    setupCopy.addEventListener("click", async () => {
+      const activePre = document.querySelector(".setup-panel.active pre");
+      if (!activePre) return;
+      try {
+        await navigator.clipboard.writeText(activePre.textContent || "");
+        setupCopy.textContent = "Copied";
+        setTimeout(() => { setupCopy.textContent = "Copy Snippet"; }, 1400);
+      } catch (_) {}
+    });
+  }
+</script>
 </body>
 </html>

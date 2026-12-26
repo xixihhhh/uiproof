@@ -3,6 +3,17 @@ import path from "node:path";
 import type { Browser } from "playwright-core";
 import type { CheckIssue, DiffReport, ViewportDiffResult } from "../types.js";
 
+const BRAND_MARK_SVG = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <path d="M3 8V4.5A1.5 1.5 0 0 1 4.5 3H8M16 3h3.5A1.5 1.5 0 0 1 21 4.5V8M21 16v3.5a1.5 1.5 0 0 1-1.5 1.5H16M8 21H4.5A1.5 1.5 0 0 1 3 19.5V16" stroke="#FAFAFA" stroke-width="1.75" stroke-linecap="square"/>
+  <path d="M12 7v2.5M12 14.5V17M7 12h2.5M14.5 12H17" stroke="#A1A1AA" stroke-width="1.5" stroke-linecap="square"/>
+  <circle cx="12" cy="12" r="2" fill="#EF4444"/>
+</svg>`;
+
+const SHIELD_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+  <path d="M8 1.5L2.5 3.75V7.8c0 3.35 2.35 5.8 5.5 6.7 3.15-.9 5.5-3.35 5.5-6.7V3.75L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+  <path d="M5.75 8.1l1.55 1.55 3.1-3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="round"/>
+</svg>`;
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -32,13 +43,13 @@ function buildCalloutLabel(issue: CheckIssue): string {
     case "overflow-clipping":
       return `CLIPPED ${m.clippedPx ?? "?"}px`;
     case "broken-media":
-      return `BROKEN IMG`;
+      return "BROKEN IMG";
     case "cls":
       return `CLS ${m.clsScore ?? "?"}`;
     case "touch-target-or-overlap":
-      return m.minDimPx !== undefined ? `TARGET ${m.minDimPx}px` : `TEXT OVERLAP`;
+      return m.minDimPx !== undefined ? `TARGET ${m.minDimPx}px` : "TEXT OVERLAP";
     case "stress-regression":
-      return `STRESS OVERFLOW`;
+      return "STRESS OVERFLOW";
     default:
       return issue.kind.toUpperCase();
   }
@@ -51,11 +62,12 @@ function renderAnnotationSvg(
   mode: "fail" | "pass"
 ): string {
   if (mode === "pass") {
+    const sw = Math.max(2, Math.round(vpWidth * 0.0028));
     return `
       <svg class="annot-svg" viewBox="0 0 ${vpWidth} ${vpHeight}" preserveAspectRatio="none">
-        <rect x="8" y="8" width="${vpWidth - 16}" height="${vpHeight - 16}" rx="12"
-          fill="none" stroke="#10b981" stroke-width="${Math.max(3, Math.round(vpWidth * 0.004))}"
-          stroke-dasharray="10 6" opacity="0.65" />
+        <rect x="6" y="6" width="${vpWidth - 12}" height="${vpHeight - 12}" rx="4"
+          fill="none" stroke="#22C55E" stroke-width="${sw}"
+          stroke-dasharray="8 6" opacity="0.65" />
       </svg>
     `;
   }
@@ -63,7 +75,6 @@ function renderAnnotationSvg(
   const boxed = issues.filter((i) => i.box && i.box.width > 0 && i.box.height > 0);
   if (!boxed.length) return "";
 
-  // Prioritize distinct check kinds first so every bug category gets a clean callout
   const ordered: CheckIssue[] = [];
   const seenKinds = new Set<string>();
   const rest: CheckIssue[] = [];
@@ -77,9 +88,9 @@ function renderAnnotationSvg(
   }
   const toDraw = [...ordered, ...rest].slice(0, 6);
 
-  const strokeW = Math.max(3, Math.round(vpWidth * 0.0032));
-  const fontSize = Math.max(14, Math.round(vpWidth * 0.016));
-  const padX = Math.round(fontSize * 0.55);
+  const strokeW = Math.max(3, Math.round(vpWidth * 0.003));
+  const fontSize = Math.max(14, Math.round(vpWidth * 0.0155));
+  const padX = Math.round(fontSize * 0.58);
   const labelH = Math.round(fontSize * 1.72);
 
   const placedLabels: Array<{ x: number; y: number; w: number; h: number }> = [];
@@ -88,16 +99,14 @@ function renderAnnotationSvg(
   const elements = toDraw
     .map((issue) => {
       const raw = issue.box!;
-      // Clamp visible box cleanly into viewport canvas so callouts never vanish off-edge
       const x = Math.max(4, Math.min(raw.x, vpWidth - 28));
       const y = Math.max(4, Math.min(raw.y, vpHeight - 28));
       const w = Math.max(24, Math.min(raw.x + raw.width, vpWidth - 4) - x);
       const h = Math.max(24, Math.min(raw.y + raw.height, vpHeight - 4) - y);
 
       const label = buildCalloutLabel(issue);
-      const rectSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="rgba(244, 63, 94, 0.14)" stroke="#f43f5e" stroke-width="${strokeW}" />`;
+      const rectSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="rgba(220, 38, 38, 0.13)" stroke="#DC2626" stroke-width="${strokeW}" />`;
 
-      // Avoid duplicate identical pills (e.g. two adjacent buttons occluded by the same overlay)
       if (seenLabels.has(label)) {
         return `<g>${rectSvg}</g>`;
       }
@@ -107,7 +116,6 @@ function renderAnnotationSvg(
       const labelX = Math.max(8, Math.min(x, vpWidth - approxTextW - 8));
       let labelY = y - labelH - 8 >= 8 ? y - labelH - 8 : Math.min(y + 8, vpHeight - labelH - 8);
 
-      // Nudge downward if colliding with an already placed label
       for (let attempt = 0; attempt < 4; attempt++) {
         const collides = placedLabels.some(
           (p) =>
@@ -124,10 +132,10 @@ function renderAnnotationSvg(
       return `
         <g>
           ${rectSvg}
-          <rect x="${labelX}" y="${labelY}" width="${approxTextW}" height="${labelH}" rx="6"
-            fill="#e11d48" stroke="#fecdd3" stroke-width="1.5" />
+          <rect x="${labelX}" y="${labelY}" width="${approxTextW}" height="${labelH}" rx="3"
+            fill="#DC2626" stroke="#FCA5A5" stroke-width="1" />
           <text x="${labelX + padX}" y="${labelY + Math.round(labelH * 0.68)}"
-            fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
             font-size="${fontSize}" font-weight="700">${escapeHtml(label)}</text>
         </g>
       `;
@@ -137,7 +145,7 @@ function renderAnnotationSvg(
   return `<svg class="annot-svg" viewBox="0 0 ${vpWidth} ${vpHeight}" preserveAspectRatio="none">${elements}</svg>`;
 }
 
-function renderRowHtml(cmp: ViewportDiffResult): string {
+function renderRowHtml(cmp: ViewportDiffResult, rowIndex: number): string {
   const beforeSrc = cmp.before.screenshotBase64
     ? `data:image/png;base64,${cmp.before.screenshotBase64}`
     : "";
@@ -154,19 +162,20 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
 
   const beforeFailCount = cmp.before.issues.filter((i) => i.severity === "error").length;
   const afterFailCount = cmp.after.issues.filter((i) => i.severity === "error").length;
+  const seqNum = String(rowIndex + 1).padStart(2, "0");
 
   const chipsHtml = [
     ...cmp.fixedIssues.map(
       (i) =>
-        `<span class="delta-chip chip-fixed">✓ FIXED · ${escapeHtml(i.kind)} (${escapeHtml(i.selector)})</span>`
+        `<span class="delta-chip chip-fixed">FIXED · ${escapeHtml(i.kind)} · ${escapeHtml(i.selector)}</span>`
     ),
     ...cmp.remainingIssues.map(
       (i) =>
-        `<span class="delta-chip chip-open">✕ OPEN · ${escapeHtml(i.kind)} (${escapeHtml(i.selector)})</span>`
+        `<span class="delta-chip chip-open">OPEN · ${escapeHtml(i.kind)} · ${escapeHtml(i.selector)}</span>`
     ),
     ...cmp.newIssues.map(
       (i) =>
-        `<span class="delta-chip chip-open">! NEW · ${escapeHtml(i.kind)} (${escapeHtml(i.selector)})</span>`
+        `<span class="delta-chip chip-open">NEW · ${escapeHtml(i.kind)} · ${escapeHtml(i.selector)}</span>`
     ),
   ].join("");
 
@@ -174,14 +183,16 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
     <section class="vp-row">
       <div class="vp-header">
         <div class="vp-title-group">
+          <span class="vp-seq">${seqNum}</span>
           <span class="vp-badge">${escapeHtml(cmp.viewport.name.toUpperCase())}</span>
-          <span class="vp-dim">${cmp.viewport.width} × ${cmp.viewport.height}</span>
+          <span class="vp-dim">${cmp.viewport.width}×${cmp.viewport.height}</span>
+          <span class="vp-divider">/</span>
           <span class="vp-step">${escapeHtml(cmp.stepLabel)}</span>
         </div>
         <div class="vp-metrics">
-          <span class="metric-pill">${cmp.diffPercent}% pixel diff</span>
-          <span class="metric-pill ${afterFailCount === 0 ? "pill-pass" : "pill-fail"}">
-            ${beforeFailCount} errors → ${afterFailCount} errors
+          <span class="metric-cell">${cmp.diffPercent}% PX DIFF</span>
+          <span class="metric-cell ${afterFailCount === 0 ? "cell-pass" : "cell-fail"}">
+            ${beforeFailCount} ERR → ${afterFailCount} ERR
           </span>
         </div>
       </div>
@@ -190,8 +201,8 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
         <div class="panel">
           <div class="panel-label">
             <span class="dot dot-fail"></span>
-            <span>BEFORE</span>
-            <span class="panel-sub">${beforeFailCount} failing check${beforeFailCount === 1 ? "" : "s"}</span>
+            <span class="panel-name">BEFORE</span>
+            <span class="panel-sub text-fail">${beforeFailCount} FAILING</span>
           </div>
           <div class="${frameClass}" style="${aspectStyle}">
             ${beforeSrc ? `<img src="${beforeSrc}" alt="Before" />` : ""}
@@ -202,9 +213,9 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
         <div class="panel">
           <div class="panel-label">
             <span class="dot ${afterFailCount === 0 ? "dot-pass" : "dot-fail"}"></span>
-            <span>AFTER</span>
+            <span class="panel-name">AFTER</span>
             <span class="panel-sub ${afterFailCount === 0 ? "text-pass" : "text-fail"}">
-              ${afterFailCount === 0 ? "ALL CHECKS PASS ±0px" : `${afterFailCount} open error${afterFailCount === 1 ? "" : "s"}`}
+              ${afterFailCount === 0 ? "VERIFIED ±0PX" : `${afterFailCount} OPEN`}
             </span>
           </div>
           <div class="${frameClass}" style="${aspectStyle}">
@@ -221,8 +232,8 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
         <div class="panel">
           <div class="panel-label">
             <span class="dot dot-diff"></span>
-            <span>PIXEL DIFF</span>
-            <span class="panel-sub">${cmp.diffPixels.toLocaleString()} px (${cmp.diffPercent}%)</span>
+            <span class="panel-name">PIXEL DIFF</span>
+            <span class="panel-sub">${cmp.diffPixels.toLocaleString()} PX (${cmp.diffPercent}%)</span>
           </div>
           <div class="${frameClass}" style="${aspectStyle}">
             ${diffSrc ? `<img src="${diffSrc}" alt="Pixel diff" />` : ""}
@@ -238,11 +249,11 @@ function renderRowHtml(cmp: ViewportDiffResult): string {
 export function buildProofStripHtml(report: DiffReport, title?: string): string {
   const verdictText = report.passed
     ? report.totalFixed > 0
-      ? `PASS · ${report.totalFixed} BUG${report.totalFixed === 1 ? "" : "S"} VERIFIED FIXED`
-      : `PASS · 0 REGRESSIONS`
-    : `FAIL · ${report.totalRemaining + report.totalNew} OPEN ISSUE${report.totalRemaining + report.totalNew === 1 ? "" : "S"}`;
+      ? `PASS · ${report.totalFixed} VERIFIED FIXED`
+      : "PASS · 0 REGRESSIONS"
+    : `FAIL · ${report.totalRemaining + report.totalNew} OPEN`;
 
-  const rowsHtml = report.comparisons.map((cmp) => renderRowHtml(cmp)).join("");
+  const rowsHtml = report.comparisons.map((cmp, idx) => renderRowHtml(cmp, idx)).join("");
 
   return `<!doctype html>
 <html lang="en">
@@ -252,55 +263,56 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     width: 1440px;
-    background: #070b14;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-    padding: 28px;
+    background: #09090B;
+    color: #FAFAFA;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
   .sheet {
-    background: linear-gradient(180deg, #0d1424 0%, #090e1a 100%);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 18px;
+    position: relative;
+    background: #111113;
+    border: 1px solid #27272A;
+    border-radius: 6px;
     overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   }
   .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 20px 26px;
-    background: rgba(15, 23, 42, 0.92);
-    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 18px 24px;
+    background: #09090B;
+    border-bottom: 1px solid #27272A;
     gap: 16px;
   }
   .brand-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
   }
-  .logo-mark {
+  .brand-mark {
     width: 34px;
     height: 34px;
-    border-radius: 9px;
-    background: linear-gradient(135deg, #2563eb 0%, #10b981 100%);
+    border: 1px solid #27272A;
+    border-radius: 4px;
+    background: #111113;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: 800;
-    font-size: 16px;
-    color: #fff;
-    letter-spacing: -0.04em;
   }
   .brand-title {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: #f8fafc;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #FAFAFA;
   }
   .brand-sub {
-    font-size: 12px;
-    color: #94a3b8;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #71717A;
     margin-top: 2px;
   }
   .header-pills {
@@ -314,43 +326,40 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 7px 12px;
-    border-radius: 999px;
-    background: rgba(14, 165, 233, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    color: #bae6fd;
-    font-size: 12px;
-    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 4px;
+    background: #18181B;
+    border: 1px solid #27272A;
+    color: #D4D4D8;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 500;
   }
+  .shield-pill svg { color: #22C55E; flex-shrink: 0; }
   .verdict-pill {
-    padding: 7px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
   }
   .verdict-pass {
-    background: rgba(16, 185, 129, 0.18);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.42);
+    color: #4ADE80;
   }
   .verdict-fail {
-    background: rgba(244, 63, 94, 0.18);
-    border: 1px solid rgba(251, 113, 133, 0.45);
-    color: #fda4af;
-  }
-  .content {
-    padding: 22px 26px;
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
+    background: rgba(239, 68, 68, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #F87171;
   }
   .vp-row {
-    background: rgba(15, 23, 42, 0.62);
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 14px;
-    padding: 16px 18px;
+    padding: 20px 24px 22px;
+    border-bottom: 1px solid #27272A;
+    background: #111113;
   }
+  .vp-row:last-child { border-bottom: 0; }
   .vp-header {
     display: flex;
     justify-content: space-between;
@@ -361,108 +370,103 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     display: flex;
     align-items: center;
     gap: 10px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .vp-seq {
+    font-size: 11px;
+    color: #71717A;
   }
   .vp-badge {
-    background: rgba(99, 102, 241, 0.22);
-    border: 1px solid rgba(129, 140, 248, 0.4);
-    color: #c7d2fe;
     font-size: 11px;
     font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 6px;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
+    color: #FAFAFA;
+    background: #18181B;
+    border: 1px solid #27272A;
+    padding: 3px 8px;
+    border-radius: 3px;
   }
   .vp-dim {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 13px;
-    font-weight: 600;
-    color: #e2e8f0;
-  }
-  .vp-step {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;
-    color: #94a3b8;
-    background: rgba(30, 41, 59, 0.85);
-    padding: 3px 9px;
-    border-radius: 6px;
+    font-weight: 600;
+    color: #E4E4E7;
+  }
+  .vp-divider { color: #3F3F46; font-size: 12px; }
+  .vp-step {
+    font-size: 11.5px;
+    color: #A1A1AA;
   }
   .vp-metrics {
-    display: flex;
-    gap: 8px;
+    display: inline-flex;
+    border: 1px solid #27272A;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #09090B;
   }
-  .metric-pill {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11.5px;
+  .metric-cell {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
     font-weight: 600;
     padding: 4px 10px;
-    border-radius: 6px;
-    background: rgba(30, 41, 59, 0.9);
-    color: #cbd5e1;
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #A1A1AA;
+    border-right: 1px solid #27272A;
   }
-  .pill-pass {
-    background: rgba(16, 185, 129, 0.16);
-    color: #6ee7b7;
-    border-color: rgba(52, 211, 153, 0.35);
-  }
-  .pill-fail {
-    background: rgba(244, 63, 94, 0.16);
-    color: #fda4af;
-    border-color: rgba(251, 113, 133, 0.35);
-  }
+  .metric-cell:last-child { border-right: 0; }
+  .cell-pass { color: #4ADE80; background: rgba(34, 197, 94, 0.08); }
+  .cell-fail { color: #F87171; background: rgba(239, 68, 68, 0.1); }
   .panels-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
+    gap: 16px;
   }
   .panels-mobile {
-    grid-template-columns: repeat(3, 270px);
+    grid-template-columns: repeat(3, 276px);
     justify-content: center;
-    gap: 28px;
+    gap: 32px;
   }
   .panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
   .panel-label {
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: #cbd5e1;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: #A1A1AA;
   }
+  .panel-name { font-weight: 700; color: #E4E4E7; }
   .panel-sub {
     margin-left: auto;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-weight: 600;
-    font-size: 11px;
-    color: #94a3b8;
-    letter-spacing: 0;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    color: #71717A;
   }
-  .text-pass { color: #34d399; }
-  .text-fail { color: #fb7185; }
+  .text-pass { color: #4ADE80; }
+  .text-fail { color: #F87171; }
   .dot {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
     border-radius: 999px;
   }
-  .dot-fail { background: #f43f5e; }
-  .dot-pass { background: #10b981; }
-  .dot-diff { background: #f59e0b; }
+  .dot-fail { background: #EF4444; }
+  .dot-pass { background: #22C55E; }
+  .dot-diff { background: #D97706; }
   .frame-box {
     position: relative;
     width: 100%;
-    border-radius: 10px;
+    border-radius: 4px;
     overflow: hidden;
-    background: #020617;
-    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: #09090B;
+    border: 1px solid #27272A;
   }
   .frame-mobile {
-    border-radius: 18px;
-    border: 2px solid rgba(148, 163, 184, 0.32);
+    border-radius: 14px;
+    border: 1.5px solid #3F3F46;
   }
   .frame-box img {
     display: block;
@@ -480,38 +484,39 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
   .delta-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
+    gap: 7px;
+    margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid rgba(148, 163, 184, 0.12);
+    border-top: 1px solid #1E1E22;
   }
   .delta-chip {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
     font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: 4px 9px;
+    border-radius: 3px;
   }
   .chip-fixed {
-    background: rgba(16, 185, 129, 0.14);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    color: #a7f3d0;
+    background: rgba(34, 197, 94, 0.08);
+    border: 1px solid rgba(34, 197, 94, 0.32);
+    color: #86EFAC;
   }
   .chip-open {
-    background: rgba(244, 63, 94, 0.14);
-    border: 1px solid rgba(251, 113, 133, 0.35);
-    color: #fecdd3;
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.36);
+    color: #FCA5A5;
   }
   .footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 13px 26px;
-    background: rgba(2, 6, 23, 0.72);
-    border-top: 1px solid rgba(148, 163, 184, 0.14);
-    font-size: 11.5px;
-    color: #94a3b8;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 12px 24px;
+    background: #09090B;
+    border-top: 1px solid #27272A;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    color: #71717A;
   }
 </style>
 </head>
@@ -519,24 +524,24 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
   <div class="sheet">
     <header class="header">
       <div class="brand-row">
-        <div class="logo-mark">ui</div>
+        <div class="brand-mark">${BRAND_MARK_SVG}</div>
         <div>
-          <div class="brand-title">${escapeHtml(title || "uiproof · Interactive Visual Proof Strip")}</div>
-          <div class="brand-sub">Deterministic geometric regression gate + Post-PixelLeak Privacy Shield</div>
+          <div class="brand-title">${escapeHtml(title || "uiproof / Interactive Visual Proof Strip")}</div>
+          <div class="brand-sub">Geometric Regression Gate · Local-First · Zero Cloud Uploads</div>
         </div>
       </div>
       <div class="header-pills">
-        <span class="shield-pill">🛡 ${escapeHtml(report.privacySummary.summary)}</span>
+        <span class="shield-pill">${SHIELD_ICON_SVG}<span>${escapeHtml(report.privacySummary.summary)}</span></span>
         <span class="verdict-pill ${report.passed ? "verdict-pass" : "verdict-fail"}">${escapeHtml(verdictText)}</span>
       </div>
     </header>
 
-    <main class="content">
+    <main>
       ${rowsHtml}
     </main>
 
     <footer class="footer">
-      <span>Generated 100% locally by uiproof v${escapeHtml(report.version)} · Zero cloud uploads · No external repos</span>
+      <span>GENERATED LOCALLY · UIPROOF v${escapeHtml(report.version)} · POST-PIXELLEAK SHIELD ACTIVE</span>
       <span>${escapeHtml(report.timestamp.slice(0, 19).replace("T", " "))} UTC</span>
     </footer>
   </div>
@@ -546,7 +551,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
 
 /**
  * Renders the crisp Retina Before/After/Diff Contact-Sheet Strip PNG using an offscreen
- * Playwright page inside the already-running browser (zero native C++ canvas/sharp deps!).
+ * Playwright page inside the already-running browser (zero native C++ canvas/sharp deps).
  */
 export async function renderProofStripPng(
   browser: Browser,

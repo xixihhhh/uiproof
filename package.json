@@ -1,6 +1,6 @@
 {
   "name": "uiproof",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local-first interactive visual verification & Post-PixelLeak PR proof gate for Coding Agents (Claude Code, Codex, Cursor).",
   "keywords": [
     "visual-testing",

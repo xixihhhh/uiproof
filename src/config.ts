@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { StepAction, ThemeMode, UiproofConfigFile, ViewportSpec } from "./types.js";
 
-export const UIPROOF_VERSION = "0.1.0";
+export const UIPROOF_VERSION = "0.1.1";
 
 export const DEFAULT_VIEWPORTS: ViewportSpec[] = [
   { name: "desktop", width: 1440, height: 900, isMobile: false, deviceScaleFactor: 2 },

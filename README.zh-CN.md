@@ -57,7 +57,7 @@
 
 ```bash
 # 直接运行
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.1.0/uiproof-0.1.0.tgz \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz \
   uiproof check http://localhost:3000 \
   --steps "click:#open-upgrade-modal" \
   --format agent
@@ -109,7 +109,7 @@ node dist/cli.js diff \
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.1.0/uiproof-0.1.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz",
         "uiproof",
         "mcp"
       ]
