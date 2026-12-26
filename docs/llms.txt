@@ -1,0 +1,44 @@
+# uiproof
+
+> Local-first interactive visual verification, WCAG 2.1 AA contrast & real keyboard Tab focus probing, local SHA-256 golden baselines, 3-mode offline Proof Studio, and Post-PixelLeak PR proof gate for Coding Agents (Claude Code, Codex, Cursor).
+
+- Website: https://xixihhhh.github.io/uiproof/
+- Live 3-Mode Offline Proof Studio Demo: https://xixihhhh.github.io/uiproof/assets/demo-report.html
+- Repository: https://github.com/xixihhhh/uiproof
+- Releases: https://github.com/xixihhhh/uiproof/releases/latest
+- License: MIT
+- Runtime: Node.js >= 20 (reuses local Chrome / Edge / Chromium automatically)
+
+## Quick Start
+
+```bash
+# Run directly from the v0.2.0 GitHub Release tarball
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz \
+  uiproof check http://localhost:3000 --steps "click:#open-upgrade-modal" --format agent
+
+# Compare before vs after and generate proof-strip.png + offline 3-mode Proof Studio HTML
+uiproof diff before.html after.html --steps "click:#open-upgrade-modal" --out .uiproof
+
+# Run multi-route declarative suite & golden baselines
+uiproof suite uiproof.config.json --out .uiproof/suite
+uiproof baseline save billing http://localhost:3000 --steps "click:#open-upgrade-modal"
+uiproof baseline compare billing http://localhost:3000 --steps "click:#open-upgrade-modal" --threshold 0.5
+```
+
+## Core Capabilities (v0.2.0)
+
+- **12 Deterministic Chromium Probes**: Horizontal overflow (Desktop 1440×900 & Mobile 390×844), modal centering (`dx/dy`) & Tailwind/Framer `transform` collisions, `overflow: hidden` clipping, `elementsFromPoint` z-index/pointer occlusion, WCAG 2.1 AA alpha-composited color contrast, real keyboard `Tab` focus & sticky-header occlusion (WCAG 2.4.11), `@font-face` load failures, CLS (`layout-shift`), broken media/console/network errors, mobile touch targets, worst-case stress injection (`--stress`), and dynamic `--mask` regions.
+- **Multi-Route Declarative Suite Engine (`uiproof suite`)**: Auth injection (`cookies`, `headers`, `localStorage`, `storageState`) + full interaction DSL (`click`, `fill`, `select`, `hover`, `press`, `scroll`, named `checkpoint`).
+- **Local SHA-256 Golden Baselines (`uiproof baseline`)**: Zero-SaaS local visual regression snapshots under `.uiproof/baselines/`.
+- **Post-PixelLeak Privacy Shield (ON by default)**: Auto-redacts emails, API tokens, JWTs, credit cards, and phone numbers in-DOM before capture; never uploads screenshots to public hosts.
+- **3-Mode Offline Proof Studio (`report.html`)**: Swipe Slider, Onion-Skin Blend, Side-by-Side, Pixel Diff, Light/Dark toggle, clickable finding bounding boxes, and `<400`-token Agent Fix Prompt.
+- **7-Tool Native Stdio MCP Server (`uiproof mcp`) & Reusable GitHub Action (`uses: xixihhhh/uiproof@v0.2.0`)**.
+
+## Key Links
+
+- [Landing Page](https://xixihhhh.github.io/uiproof/)
+- [Live Interactive 3-Mode Proof Studio](https://xixihhhh.github.io/uiproof/assets/demo-report.html)
+- [Live Animated Demo GIF](https://xixihhhh.github.io/uiproof/assets/demo.gif)
+- [README (English)](https://github.com/xixihhhh/uiproof/blob/main/README.md)
+- [README (简体中文)](https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md)
+- [Agent Skill Definition](https://github.com/xixihhhh/uiproof/blob/main/skills/uiproof/SKILL.md)

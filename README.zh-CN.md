@@ -16,15 +16,15 @@
 
 ---
 
-### 真实产出效果（基于 [`examples/demo-app/`](examples/demo-app/) 实跑 `uiproof diff` 生成）
+### 真实交互演示：3 模式离线对比工作室（基于 [`examples/demo-app/`](examples/demo-app/) 实跑 `uiproof diff`）
 
 <p align="center">
   <a href="https://xixihhhh.github.io/uiproof/assets/demo-report.html">
-    <img src="docs/assets/proof-strip.png" alt="uiproof 真实生成的 Before/After/Diff 对比长图，标注弹窗偏移、z-index 遮挡、390px 溢出、WCAG 对比度与吸顶焦点遮挡，并自动打码 PII" width="100%" />
+    <img src="docs/assets/demo.gif" alt="uiproof 3 模式离线对比工作室真实交互录屏：Swipe 滑动对比、Onion-Skin 洋葱皮叠透、桌面端/移动端切换与明暗主题切换" width="100%" />
   </a>
 </p>
 
-> **[点击体验 3 模式离线交互对比工作室 →](https://xixihhhh.github.io/uiproof/assets/demo-report.html)**（内置 **Swipe 滑动对比** | **Onion-Skin 洋葱皮叠透** | **Side-by-Side 并排**，点击 Finding 列表可在画面直接框选高亮定位，一键复制 `<400` Token Agent 修复提示词，零外部 CDN 依赖）。
+> **[点击体验 3 模式离线交互对比工作室 →](https://xixihhhh.github.io/uiproof/assets/demo-report.html)**（内置 **Swipe 滑动对比** | **Onion-Skin 洋葱皮叠透** | **Side-by-Side 并排**，点击 Finding 列表可在画面直接框选高亮定位，一键复制 `<400` Token Agent 修复提示词，零外部 CDN 依赖 · [静态高清长图 proof-strip.png](docs/assets/proof-strip.png)）。
 
 ---
 
