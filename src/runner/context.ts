@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Browser, BrowserContext, Page } from "playwright-core";
+import type { Browser, BrowserContext, CDPSession, Page } from "playwright-core";
 import { runKeyboardFocusProbe } from "../checks/focus.js";
 import { runFontLoadProbe } from "../checks/fonts.js";
 import { runDomProbe } from "../checks/probe.js";
@@ -8,6 +8,8 @@ import { runWcagContrastProbe } from "../checks/wcag.js";
 import type {
   AuthConfig,
   CheckIssue,
+  IssueSeverity,
+  LayoutMetrics,
   MaskRegion,
   ProbeFlags,
   RuntimeLogEntry,
@@ -100,6 +102,31 @@ export async function createConfiguredContext(
   }
 
   return context;
+}
+
+/**
+ * Emulates prefers-color-scheme directly via Chrome DevTools Protocol
+ * `Emulation.setEmulatedMedia`. Caller must retain the returned CDPSession
+ * for the lifetime of the page and detach it on teardown (detaching resets
+ * CDP emulation overrides in Chromium).
+ */
+export async function applyCdpColorScheme(
+  context: BrowserContext,
+  page: Page,
+  theme: ThemeMode
+): Promise<CDPSession> {
+  const cdp = await context.newCDPSession(page);
+  await setCdpColorScheme(cdp, theme);
+  return cdp;
+}
+
+/**
+ * Updates `prefers-color-scheme` on an active CDP session.
+ */
+export async function setCdpColorScheme(cdp: CDPSession, theme: ThemeMode): Promise<void> {
+  await cdp.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: theme }],
+  });
 }
 
 /**
@@ -231,9 +258,13 @@ export function mergeIssues(first: CheckIssue[], second: CheckIssue[]): CheckIss
 
 export interface FullProbeParams {
   viewport: ViewportSpec;
+  theme?: ThemeMode;
   centerSelectors?: string[];
   centerTolerancePx?: number;
   clsThreshold?: number;
+  touchTargetMinPx?: number;
+  touchTargetSeverity?: IssueSeverity;
+  checkTouchTargets?: boolean;
   runtimeLogs: RuntimeLogEntry[];
   probes?: ProbeFlags;
   includeKeyboardFocus?: boolean;
@@ -242,12 +273,20 @@ export interface FullProbeParams {
 export async function runAllProbes(
   page: Page,
   params: FullProbeParams
-): Promise<{ title: string; clsScore: number; issues: CheckIssue[] }> {
+): Promise<{
+  title: string;
+  clsScore: number;
+  layoutMetrics: LayoutMetrics;
+  issues: CheckIssue[];
+}> {
   const dom = await runDomProbe(page, {
     viewport: params.viewport,
     centerSelectors: params.centerSelectors,
     centerTolerancePx: params.centerTolerancePx,
     clsThreshold: params.clsThreshold,
+    touchTargetMinPx: params.touchTargetMinPx,
+    touchTargetSeverity: params.touchTargetSeverity,
+    checkTouchTargets: params.checkTouchTargets,
     runtimeLogs: params.runtimeLogs,
   });
 
@@ -255,7 +294,11 @@ export async function runAllProbes(
   const flags = params.probes ?? {};
 
   if (flags.wcagContrast !== false) {
-    const contrastIssues = await runWcagContrastProbe(page, params.viewport);
+    const contrastIssues = await runWcagContrastProbe(
+      page,
+      params.viewport,
+      params.theme ?? "light"
+    );
     allIssues.push(...contrastIssues);
   }
 
@@ -272,6 +315,7 @@ export async function runAllProbes(
   return {
     title: dom.title,
     clsScore: dom.clsScore,
+    layoutMetrics: dom.layoutMetrics,
     issues: allIssues,
   };
 }

@@ -28,7 +28,7 @@ beforeAll(async () => {
     args: [path.join(ROOT, "dist", "cli.js"), "mcp"],
     cwd: ROOT,
   });
-  client = new Client({ name: "uiproof-test-client", version: "0.2.0" });
+  client = new Client({ name: "uiproof-test-client", version: "0.3.0" });
   await client.connect(transport);
 });
 
@@ -37,8 +37,8 @@ afterAll(async () => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe("built-in 7-tool stdio MCP server", () => {
-  it("lists all 7 uiproof tools over real stdio JSON-RPC", async () => {
+describe("built-in 8-tool stdio MCP server", () => {
+  it("lists all 8 uiproof tools over real stdio JSON-RPC", async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
     expect(names).toEqual([
@@ -46,6 +46,7 @@ describe("built-in 7-tool stdio MCP server", () => {
       "uiproof_baseline_compare",
       "uiproof_check",
       "uiproof_diff",
+      "uiproof_matrix",
       "uiproof_probe_interaction",
       "uiproof_run_suite",
       "uiproof_stress_test",
@@ -135,5 +136,54 @@ describe("built-in 7-tool stdio MCP server", () => {
     const text = extractText(res);
     expect(text).toContain("UIPROOF PASS");
     expect(text).toContain('"passed":true');
+  });
+
+  it("executes dual-theme uiproof_check (--themes light,dark) over stdio MCP and catches dark contrast failure", async () => {
+    const darkHtml = path.join(tmpDir, "mcp-dark.html");
+    fs.writeFileSync(
+      darkHtml,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>
+        body { background: #FFFFFF; color: #0F172A; padding: 24px; font-family: sans-serif; }
+        @media (prefers-color-scheme: dark) { body { background: #09090B; color: #FAFAFA; } }
+        #bad-dark { color: #1F2937; font-size: 14px; }
+      </style></head><body><h1>MCP Theme Check</h1><p id="bad-dark">Invisible in dark mode</p></body></html>`,
+      "utf8"
+    );
+
+    const outDir = path.join(tmpDir, "mcp-dual");
+    const res = await client.callTool({
+      name: "uiproof_check",
+      arguments: {
+        target: darkHtml,
+        viewports: "desktop",
+        themes: "light,dark",
+        outDir,
+      },
+    });
+    const text = extractText(res);
+    expect(text).toContain("UIPROOF FAIL");
+    expect(text).toContain("THEMES: light=PASS(0err) dark=FAIL");
+    expect(text).toContain('"darkModeContrastFailureCount":1');
+    expect(fs.existsSync(path.join(outDir, "theme-proof-sheet.png"))).toBe(true);
+  });
+
+  it("executes uiproof_matrix over real stdio JSON-RPC and composites 4-Viewport Responsive Proof Sheet PNG", async () => {
+    const matrixOut = path.join(tmpDir, "mcp-matrix");
+    const res = await client.callTool({
+      name: "uiproof_matrix",
+      arguments: {
+        target: AFTER_HTML,
+        widths: "375,768,1280,1440",
+        themes: "light",
+        outDir: matrixOut,
+      },
+    });
+    const text = extractText(res);
+    expect(text).toContain("UIPROOF MATRIX PASS");
+    expect(text).toContain("widths=375,768,1280,1440");
+    expect(text).toContain('"overflowBreakpointCount":0');
+    const sheetPath = path.join(matrixOut, "matrix-proof-sheet.png");
+    expect(fs.existsSync(sheetPath)).toBe(true);
+    expect(fs.statSync(sheetPath).size).toBeGreaterThan(20_000);
   });
 });

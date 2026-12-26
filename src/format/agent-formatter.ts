@@ -3,6 +3,7 @@ import type {
   CheckIssue,
   CheckReport,
   DiffReport,
+  MatrixReport,
   SuiteReport,
 } from "../types.js";
 
@@ -35,9 +36,11 @@ function formatMetricsCompact(metrics?: CheckIssue["metrics"]): string {
     "requiredRatio",
     "fgHex",
     "bgHex",
+    "darkModeContrastFailure",
     "failedFamily",
     "clsScore",
     "minDimPx",
+    "requiredPx",
     "deltaOverflowPx",
     "transformConflict",
   ];
@@ -89,10 +92,26 @@ function orderDistinctKindsFirst<T extends { issue: CheckIssue }>(items: T[]): T
  */
 export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): string {
   const status = report.passed ? "PASS" : "FAIL";
+  const darkWcag = report.darkModeContrastFailureCount ?? 0;
+  const darkTag = darkWcag > 0 ? ` darkContrastFailures=${darkWcag}` : "";
   const lines: string[] = [
-    `UIPROOF ${status} | errors=${report.errorCount} warnings=${report.warningCount} | target=${report.target}`,
+    `UIPROOF ${status} | errors=${report.errorCount} warnings=${report.warningCount}${darkTag} | target=${report.target}`,
     `PRIVACY: ${report.privacySummary.summary}`,
   ];
+  if (report.themeResults && report.themeResults.length > 1) {
+    const themeSummaryStr = report.themeResults
+      .map(
+        (t) =>
+          `${t.theme}=${t.passed ? "PASS" : "FAIL"}(${t.errorCount}err${
+            t.darkModeContrastFailures > 0 ? `,${t.darkModeContrastFailures}dark-wcag` : ""
+          })`
+      )
+      .join(" ");
+    lines.push(`THEMES: ${themeSummaryStr}`);
+  }
+  if (report.proofSheetPath) {
+    lines.push(`PROOF_SHEET: ${report.proofSheetPath}`);
+  }
 
   interface GroupedIssue {
     viewports: string[];
@@ -252,6 +271,67 @@ export function formatBaselineCompareForAgent(
       if ([...lines, il].join("\n").length > maxChars) break;
       lines.push(il);
     }
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Formats a MatrixReport into a compact (<400 tokens) structured repair payload for Coding Agents.
+ */
+export function formatMatrixForAgent(report: MatrixReport, maxTokenBudget = 380): string {
+  const status = report.passed ? "PASS" : "FAIL";
+  const darkTag =
+    report.darkModeContrastFailureCount > 0
+      ? ` darkContrast=${report.darkModeContrastFailureCount}`
+      : "";
+  const lines: string[] = [
+    `UIPROOF MATRIX ${status} | widths=${report.widths.join(",")} themes=${report.themes.join(",")} | errors=${report.errorCount} warnings=${report.warningCount} overflow=${report.overflowBreakpointCount} touch<${report.touchTargetMinPx}=${report.smallTouchTargetCount} wcag=${report.wcagContrastErrorCount}${darkTag}`,
+    `PRIVACY: ${report.privacySummary.summary}`,
+  ];
+  if (report.proofSheetPath) {
+    lines.push(`PROOF_SHEET: ${report.proofSheetPath}`);
+  }
+
+  const maxChars = maxTokenBudget * 4;
+  for (const bp of report.breakpoints) {
+    const badge = !bp.passed ? "FAIL" : bp.warningCount > 0 ? "WARN" : "PASS";
+    const touchPart = bp.touchTargetChecked ? ` touch<${bp.touchTargetMinPx}=${bp.smallTouchTargetCount}` : "";
+    const darkPart = bp.darkModeContrastFailures > 0 ? ` darkWcag=${bp.darkModeContrastFailures}` : "";
+    const bpLine = `- [${badge}] ${bp.label}(${bp.category},${bp.theme}) scrollW=${bp.scrollWidth}/${bp.innerWidth} ov=+${bp.horizontalOverflowPx}px${touchPart} wcag=${bp.wcagContrastErrors}${darkPart}`;
+    if ([...lines, bpLine].join("\n").length > maxChars) break;
+    lines.push(bpLine);
+  }
+
+  const allItems = report.breakpoints.flatMap((bp) =>
+    bp.capture.issues.map((issue) => ({
+      tag: `${bp.label}${bp.theme === "dark" ? ",dark" : ""}`,
+      issue,
+    }))
+  );
+  const dedup = new Map<string, { tags: string[]; issue: CheckIssue }>();
+  for (const item of allItems) {
+    const key = `${item.issue.kind}|${item.issue.selector}|${item.issue.summary}`;
+    const existing = dedup.get(key);
+    if (existing) {
+      if (!existing.tags.includes(item.tag)) existing.tags.push(item.tag);
+    } else {
+      dedup.set(key, { tags: [item.tag], issue: item.issue });
+    }
+  }
+
+  const ordered = orderDistinctKindsFirst(Array.from(dedup.values()));
+  let emitted = 0;
+  for (const { tags, issue } of ordered) {
+    const compactFix =
+      issue.fixHint.length > 96 ? `${issue.fixHint.slice(0, 93)}...` : issue.fixHint;
+    const entry = `  [${issue.severity.toUpperCase()}][${issue.kind}] ${tags.join(",")} :: ${issue.selector}${formatMetricsCompact(issue.metrics)} -> ${compactFix}`;
+    if ([...lines, entry].join("\n").length > maxChars && emitted > 0) {
+      lines.push(`... +${ordered.length - emitted} more issue(s) truncated (<400 token budget; run --json).`);
+      break;
+    }
+    lines.push(entry);
+    emitted++;
   }
 
   return lines.join("\n");

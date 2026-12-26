@@ -2,11 +2,12 @@
 
 # uiproof
 
-**别再让 Coding Agent 骗你「弹窗已经居中了」——也别再把内部截图泄露到公开仓库（Post-PixelLeak）。**
+**别再让 Coding Agent 骗你「弹窗已经居中了」——也别再线上翻车暗黑模式黑字配黑底、移动端横向溢出或把内部截图泄露到公开仓库（Post-PixelLeak）。**
 
-面向 **Claude Code**、**Codex**、**Cursor** 的本地优先交互式视觉验收、WCAG 2.1 AA / 键盘焦点探测、本地黄金基线与 PR 证据门禁工具。
+面向 **Claude Code**、**Codex**、**Cursor** 的本地优先交互式视觉验收、双主题明暗 CDP 验收、4 断点响应式矩阵、WCAG 2.1 AA / 键盘焦点探测、本地黄金基线与 PR 证据门禁工具。
 
 [![CI](https://github.com/xixihhhh/uiproof/actions/workflows/ci.yml/badge.svg)](https://github.com/xixihhhh/uiproof/actions/workflows/ci.yml)
+[![Security](https://github.com/xixihhhh/uiproof/actions/workflows/security.yml/badge.svg)](https://github.com/xixihhhh/uiproof/actions/workflows/security.yml)
 [![Release](https://img.shields.io/github/v/release/xixihhhh/uiproof?display_name=tag)](https://github.com/xixihhhh/uiproof/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803D.svg)](LICENSE)
 
@@ -28,18 +29,16 @@
 
 ---
 
-## `v0.2.0` 六大核心能力
+## `v0.3.0` 全新核心能力
 
-1. **多路由多检查点声明式套件引擎（`uiproof suite`）**：支持在 `uiproof.config.json` 中注入登录态（`cookies`、`headers`、`localStorage`、`storageState`），并运行完整交互 DSL（`click`、`dblclick`、`fill`、`select`、`hover`、`press`、`scroll`、`waitForSelector`、`waitForTimeout` 与命名 `checkpoint` 截屏验收）。
-2. **4 项真实 Chromium 深度前端探测**：
-   - **WCAG 2.1 AA 颜色对比度探测（`wcag-contrast`）**：逐层 Alpha 合成祖先真实背景色，精准报出正文 `<4.5:1` / 大字号 `<3.0:1` 的精确 `#HEX` 与对比度比值。
-   - **真实键盘 Tab 焦点与吸顶遮挡探测（`keyboard-focus`）**：发送真实 `Tab` / `Shift+Tab` 按键，抓出被抹掉的 `:focus-visible` 焦点环及被 `sticky`/`fixed` 顶栏遮挡的焦点控件（WCAG 2.4.11）。
-   - **字体加载与回退探测（`font-load`）**：检查 `document.fonts` 中加载失败或缺失的 `@font-face` 字重。
-   - **动态区域遮罩（`--mask "<css-selector>"`）**：像素对比时自动排除实时时钟、头像、动态计数器区域，CI 永不误报抖动。
-3. **本地黄金基线快照管理（`uiproof baseline save|compare|update`）**：本地 `.uiproof/baselines/<name>/` 存档 + SHA-256 完整性清单 + `--threshold` 与 `--mask`，零 SaaS 成本替代 Percy / Chromatic。
-4. **2026 离线 3 模式交互对比工作室（`report.html`）**：Warm Alabaster 纸感白 + Pure Obsidian 暗黑切换，支持 **Swipe Slider** / **Onion-Skin Blend** / **Side-by-Side**、Checkpoint/视口切换、点击问题高亮画布坐标、一键复制 `<400` Token 修复提示词。
-5. **Post-PixelLeak 安全 PR Markdown（`uiproof pr-markdown`）+ 可复用 GitHub Action（`action.yml`）**：生成纯文本表格 `PR_PROOF.md`，并通过 `uses: xixihhhh/uiproof@v0.2.0` 仅上传私有工作流 Artifact，绝不外传公开图床。
-6. **原生 7 工具 Stdio MCP Server（`uiproof mcp`）**：在原有 4 个工具基础上新增 `uiproof_audit_a11y`、`uiproof_baseline_compare`、`uiproof_run_suite`。
+1. **双主题明暗自动验收（`uiproof prove <url> --themes light,dark`）**：通过 CDP `Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: theme }] })` 在单条命令里同时跑完浅色与深色模式的视觉截图、WCAG 2.1 AA 对比度与布局探测，自动抓出暗黑模式「黑字配黑底」对比度失效，输出分主题结构化报告（`themeResults` / `darkModeContrastFailureCount`）与高清并排 **双主题证据图 PNG**（`theme-proof-sheet.png`）。
+2. **4 视口响应式断点矩阵（`uiproof matrix <url> --widths 375,768,1280,1440`）**：在**单个无头 Chromium 会话**中连续采集所有断点（默认 `375,768,1280,1440`，可叠加 `--themes light,dark`），逐一检测横向溢出（`scrollWidth > innerWidth`）、移动端/平板触控目标尺寸（`< 44×44px`）及 WCAG AA 对比度与布局探测，并零原生依赖合成带宽度标签与 PASS/WARN/FAIL 徽章的 **4 视口响应式证据表 PNG**（`matrix-proof-sheet.png`）+ JSON / `<400` Token Agent 报告。
+3. **原生 8 工具 Stdio MCP Server（`uiproof mcp`）**：新增 **`uiproof_matrix`** 响应式矩阵工具，并为现有工具补齐双主题 `themes: "light,dark"` 能力与结构化返回。
+4. **Homebrew Tap 一键安装 & 0 高危漏洞**：支持 `brew install xixihhhh/tap/uiproof` 与 GitHub Release `.tgz` 零安装直跑，`npm audit --audit-level=high` 保持 0 漏洞。
+
+### `v0.2.0` 基础能力一并包含
+
+- **多路由多检查点声明式套件引擎（`uiproof suite`）**、**本地 SHA-256 黄金基线（`uiproof baseline save|compare|update`）**、**动态区域 `--mask`**、**3 模式离线对比工作室（`report.html`）**、**Post-PixelLeak 隐私护盾** 与 **可复用 GitHub Action（`uses: xixihhhh/uiproof@v0.3.0`）**。
 
 ---
 
@@ -48,10 +47,23 @@
 自动复用本机 Chrome / Edge / Chromium（macOS 自动附带 `--use-mock-keychain` 不弹钥匙串弹窗）：
 
 ```bash
-# 直接通过 GitHub Release 压缩包运行
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz \
-  uiproof check http://localhost:3000 \
-  --steps "click:#open-upgrade-modal" \
+# 方式 1：通过 Homebrew 安装
+brew install xixihhhh/tap/uiproof
+
+# 方式 2：通过 GitHub Release v0.3.0 压缩包零安装直接运行
+# 双主题 Light/Dark 验收（自动抓出暗黑模式对比度 Bug）
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+  uiproof prove http://localhost:3000 \
+  --themes light,dark \
+  --out .uiproof \
+  --format agent
+
+# 4 断点响应式矩阵（375,768,1280,1440）+ 合成 4 视口证据图 PNG
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+  uiproof matrix http://localhost:3000 \
+  --widths 375,768,1280,1440 \
+  --themes light,dark \
+  --out .uiproof \
   --format agent
 ```
 
@@ -66,18 +78,18 @@ node dist/cli.js check examples/demo-app/before-broken.html \
   --config examples/demo-app/uiproof.config.json \
   --format agent
 
-# 2. 生成 Before/After/Diff 证据长图 + 3 模式交互工作室 + PR_PROOF.md
+# 2. 跑 4 断点响应式矩阵并合成 matrix-proof-sheet.png
+node dist/cli.js matrix examples/demo-app/after-fixed.html \
+  --widths 375,768,1280,1440 \
+  --out .uiproof/matrix
+
+# 3. 生成 Before/After/Diff 证据长图 + 3 模式交互工作室 + PR_PROOF.md
 node dist/cli.js diff \
   examples/demo-app/before-broken.html \
   examples/demo-app/after-fixed.html \
   --config examples/demo-app/uiproof.config.json \
   --out .uiproof
 node dist/cli.js pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR_PROOF.md
-
-# 3. 运行多检查点声明式套件 & 本地黄金基线
-node dist/cli.js suite examples/demo-app/uiproof.config.json --out .uiproof/suite
-node dist/cli.js baseline save billing examples/demo-app/after-fixed.html --steps "click:#open-upgrade-modal"
-node dist/cli.js baseline compare billing examples/demo-app/after-fixed.html --steps "click:#open-upgrade-modal" --threshold 0.5
 ```
 
 ---
@@ -92,20 +104,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: xixihhhh/uiproof@v0.2.0
+      - uses: xixihhhh/uiproof@v0.3.0
         with:
-          mode: diff
-          before: examples/demo-app/before-broken.html
-          after: examples/demo-app/after-fixed.html
-          steps: "click:#open-upgrade-modal"
-          mask: ".live-clock"
+          mode: matrix # check | diff | matrix | suite | baseline-compare
+          target: http://localhost:3000
+          widths: "375,768,1280,1440"
+          themes: "light,dark"
           out-dir: .uiproof
           artifact-name: uiproof-proof-artifacts
 ```
 
 ---
 
-## 接入 Claude Code / Codex / Cursor（7 工具 MCP + Skill）
+## 接入 Claude Code / Codex / Cursor（8 工具 MCP + Skill）
 
 ```json
 {
@@ -115,7 +126,7 @@ jobs:
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
         "uiproof",
         "mcp"
       ]
@@ -124,7 +135,7 @@ jobs:
 }
 ```
 
-内置 7 个工具：`uiproof_check`、`uiproof_diff`、`uiproof_probe_interaction`、`uiproof_stress_test`、`uiproof_audit_a11y`、`uiproof_baseline_compare`、`uiproof_run_suite`。
+内置 8 个工具：`uiproof_check`、`uiproof_matrix`、`uiproof_diff`、`uiproof_probe_interaction`、`uiproof_stress_test`、`uiproof_audit_a11y`、`uiproof_baseline_compare`、`uiproof_run_suite`。
 
 ---
 

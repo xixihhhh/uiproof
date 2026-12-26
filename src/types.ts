@@ -143,6 +143,14 @@ export interface RuntimeLogEntry {
   status?: number;
 }
 
+export interface LayoutMetrics {
+  scrollWidth: number;
+  innerWidth: number;
+  clientWidth: number;
+  horizontalOverflowPx: number;
+  hasHorizontalOverflow: boolean;
+}
+
 export interface ScenarioCapture {
   routeName?: string;
   checkpointName?: string;
@@ -152,6 +160,7 @@ export interface ScenarioCapture {
   url: string;
   title: string;
   clsScore: number;
+  layoutMetrics?: LayoutMetrics;
   issues: CheckIssue[];
   privacy: PrivacyAudit;
   runtimeLogs: RuntimeLogEntry[];
@@ -159,6 +168,18 @@ export interface ScenarioCapture {
   screenshotPath?: string;
   screenshotBase64?: string;
   durationMs: number;
+}
+
+export interface ThemeSummary {
+  theme: ThemeMode;
+  passed: boolean;
+  errorCount: number;
+  warningCount: number;
+  wcagContrastErrors: number;
+  darkModeContrastFailures: number;
+  captureCount: number;
+  screenshots: string[];
+  issues: CheckIssue[];
 }
 
 export interface CheckOptions {
@@ -175,8 +196,13 @@ export interface CheckOptions {
   stress?: boolean;
   stressSelectors?: string[];
   centerSelectors?: string[];
+  touchTargetMinPx?: number;
+  touchTargetSeverity?: IssueSeverity;
+  checkTouchTargets?: boolean;
   outDir?: string;
+  proofSheetPath?: string;
   saveScreenshots?: boolean;
+  title?: string;
   executablePath?: string;
   timeoutMs?: number;
   clsThreshold?: number;
@@ -190,10 +216,85 @@ export interface CheckReport {
   timestamp: string;
   target: string;
   passed: boolean;
+  themes?: ThemeMode[];
   errorCount: number;
   warningCount: number;
+  darkModeContrastFailureCount?: number;
   privacySummary: PrivacyAudit;
+  themeResults?: ThemeSummary[];
   captures: ScenarioCapture[];
+  proofSheetPath?: string;
+}
+
+export type BreakpointCategory = "mobile" | "tablet" | "laptop" | "desktop";
+
+export interface MatrixOptions {
+  target: string;
+  widths?: Array<number | ViewportSpec>;
+  themes?: ThemeMode[];
+  steps?: StepAction[];
+  auth?: AuthConfig;
+  privacy?: boolean;
+  maskCurrency?: boolean;
+  redactSelectors?: string[];
+  maskSelectors?: string[];
+  probes?: ProbeFlags;
+  centerSelectors?: string[];
+  touchTargetMinPx?: number;
+  strictTouchTargets?: boolean;
+  outDir?: string;
+  proofSheetPath?: string;
+  saveScreenshots?: boolean;
+  title?: string;
+  executablePath?: string;
+  timeoutMs?: number;
+  clsThreshold?: number;
+  centerTolerancePx?: number;
+  baseDir?: string;
+}
+
+export interface MatrixBreakpointResult {
+  label: string;
+  category: BreakpointCategory;
+  viewport: ViewportSpec;
+  theme: ThemeMode;
+  passed: boolean;
+  errorCount: number;
+  warningCount: number;
+  scrollWidth: number;
+  innerWidth: number;
+  horizontalOverflowPx: number;
+  hasHorizontalOverflow: boolean;
+  touchTargetChecked: boolean;
+  touchTargetMinPx: number;
+  smallTouchTargetCount: number;
+  wcagContrastErrors: number;
+  darkModeContrastFailures: number;
+  clsScore: number;
+  screenshotPath?: string;
+  capture: ScenarioCapture;
+}
+
+export interface MatrixReport {
+  tool: "uiproof";
+  version: string;
+  timestamp: string;
+  target: string;
+  passed: boolean;
+  widths: number[];
+  themes: ThemeMode[];
+  touchTargetMinPx: number;
+  errorCount: number;
+  warningCount: number;
+  overflowBreakpointCount: number;
+  smallTouchTargetCount: number;
+  wcagContrastErrorCount: number;
+  darkModeContrastFailureCount: number;
+  privacySummary: PrivacyAudit;
+  themeResults: ThemeSummary[];
+  breakpoints: MatrixBreakpointResult[];
+  proofSheetPath?: string;
+  durationMs: number;
 }
 
 export interface DiffOptions {

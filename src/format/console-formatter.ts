@@ -4,6 +4,7 @@ import type {
   BaselineUpdateReport,
   CheckReport,
   DiffReport,
+  MatrixReport,
   SuiteReport,
 } from "../types.js";
 
@@ -22,6 +23,17 @@ export function formatCheckForConsole(report: CheckReport): string {
   const badge = report.passed ? c.green("✓ PASS") : c.red("✕ FAIL");
   lines.push(`${c.bold("uiproof")} ${badge} ${c.dim(`(${report.target})`)}`);
   lines.push(`${c.cyan("🛡 Privacy Shield:")} ${report.privacySummary.summary}`);
+  if (report.themeResults && report.themeResults.length > 1) {
+    const themeParts = report.themeResults.map((tr) => {
+      const st = tr.passed ? c.green("PASS") : c.red(`${tr.errorCount} ERR`);
+      const darkNote =
+        tr.darkModeContrastFailures > 0
+          ? c.red(` (${tr.darkModeContrastFailures} dark-mode contrast)`)
+          : "";
+      return `${tr.theme}=${st}${darkNote}`;
+    });
+    lines.push(`${c.cyan("◐ Themes:")} ${themeParts.join("  |  ")}`);
+  }
   lines.push("");
 
   for (const cap of report.captures) {
@@ -43,9 +55,16 @@ export function formatCheckForConsole(report: CheckReport): string {
   }
 
   lines.push("");
+  const darkNote =
+    (report.darkModeContrastFailureCount ?? 0) > 0
+      ? ` (${c.red(`${report.darkModeContrastFailureCount} dark-mode WCAG contrast failure(s)`)})`
+      : "";
   lines.push(
-    `Summary: ${report.errorCount} error(s), ${report.warningCount} warning(s) across ${report.captures.length} capture(s).`
+    `Summary: ${report.errorCount} error(s), ${report.warningCount} warning(s) across ${report.captures.length} capture(s)${darkNote}.`
   );
+  if (report.proofSheetPath) {
+    lines.push(`Dual-Theme Proof Sheet PNG: ${report.proofSheetPath}`);
+  }
   return lines.join("\n");
 }
 
@@ -162,5 +181,57 @@ export function formatBaselineCompareForConsole(report: BaselineCompareReport): 
   }
   if (report.proofStripPath) lines.push(`\nProof strip PNG: ${report.proofStripPath}`);
   if (report.htmlReportPath) lines.push(`Interactive HTML: ${report.htmlReportPath}`);
+  return lines.join("\n");
+}
+
+export function formatMatrixForConsole(report: MatrixReport): string {
+  const lines: string[] = [];
+  const badge = report.passed ? c.green("✓ PASS") : c.red("✕ FAIL");
+  lines.push(
+    `${c.bold("uiproof matrix")} ${badge} ${c.dim(`(${report.widths.map((w) => `${w}px`).join(", ")} · themes=${report.themes.join(",")} · ${report.durationMs}ms)`)}`
+  );
+  lines.push(`${c.cyan("🛡 Privacy Shield:")} ${report.privacySummary.summary}`);
+  lines.push(
+    `Breakpoints: ${report.breakpoints.filter((b) => b.passed).length}/${report.breakpoints.length} passed | Overflow: ${
+      report.overflowBreakpointCount > 0 ? c.red(String(report.overflowBreakpointCount)) : "0"
+    } | Touch <${report.touchTargetMinPx}px: ${
+      report.smallTouchTargetCount > 0 ? c.yellow(String(report.smallTouchTargetCount)) : "0"
+    } | WCAG AA: ${
+      report.wcagContrastErrorCount > 0 ? c.red(String(report.wcagContrastErrorCount)) : "0"
+    }`
+  );
+  lines.push("");
+
+  for (const bp of report.breakpoints) {
+    const bpBadge = !bp.passed
+      ? c.red(`${bp.errorCount} ERR`)
+      : bp.warningCount > 0
+        ? c.yellow(`PASS (${bp.warningCount} WARN)`)
+        : c.green("PASS");
+    const ovStr = bp.hasHorizontalOverflow
+      ? c.red(`overflow=+${bp.horizontalOverflowPx}px`)
+      : c.green("overflow=0px");
+    const touchStr = bp.touchTargetChecked
+      ? bp.smallTouchTargetCount > 0
+        ? c.yellow(`touch<${bp.touchTargetMinPx}px=${bp.smallTouchTargetCount}`)
+        : c.green(`touch>=${bp.touchTargetMinPx}px`)
+      : c.dim("pointer");
+    lines.push(
+      `  ${c.bold(`${bp.label.padEnd(6)} ${bp.category.padEnd(7)} (${bp.viewport.width}×${bp.viewport.height}, ${bp.theme})`)} [${bpBadge}] ${ovStr} ${touchStr} ${c.dim(`scrollW=${bp.scrollWidth}/${bp.innerWidth} CLS=${bp.clsScore.toFixed(3)}`)}`
+    );
+    for (const issue of bp.capture.issues) {
+      const icon = issue.severity === "error" ? c.red("✕") : c.yellow("!");
+      lines.push(`    ${icon} [${issue.kind}] ${c.bold(issue.selector)} — ${issue.summary}`);
+      lines.push(`      ${c.dim(`fix: ${issue.fixHint}`)}`);
+    }
+  }
+
+  lines.push("");
+  if (report.proofSheetPath) {
+    lines.push(`Responsive Matrix Proof Sheet PNG: ${report.proofSheetPath}`);
+  }
+  lines.push(
+    `Summary: ${report.errorCount} error(s), ${report.warningCount} warning(s) across ${report.breakpoints.length} breakpoint capture(s).`
+  );
   return lines.join("\n");
 }

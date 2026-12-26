@@ -9,18 +9,21 @@ import {
   updateBaseline,
 } from "./baseline/manager.js";
 import {
+  DEFAULT_TOUCH_TARGET_MIN_PX,
   UIPROOF_VERSION,
   loadConfigFile,
   parseMaskOption,
   parseStepsOption,
   parseThemesOption,
   parseViewportsOption,
+  parseWidthsOption,
   resolveConfigFilePath,
 } from "./config.js";
 import {
   formatBaselineCompareForAgent,
   formatCheckForAgent,
   formatDiffForAgent,
+  formatMatrixForAgent,
   formatSuiteForAgent,
 } from "./format/agent-formatter.js";
 import {
@@ -29,6 +32,7 @@ import {
   formatBaselineUpdateForConsole,
   formatCheckForConsole,
   formatDiffForConsole,
+  formatMatrixForConsole,
   formatSuiteForConsole,
 } from "./format/console-formatter.js";
 import { renderPrGuide } from "./format/pr-guide.js";
@@ -40,6 +44,7 @@ import {
 import { startMcpServer } from "./mcp/server.js";
 import { runCheck } from "./runner/check-runner.js";
 import { runDiff } from "./runner/diff-runner.js";
+import { runMatrix } from "./runner/matrix-runner.js";
 import { runSuite } from "./runner/suite-runner.js";
 
 function stripBase64<T>(data: T): T {
@@ -61,12 +66,13 @@ program
 
 program
   .command("check")
+  .alias("prove")
   .description(
-    "Run deterministic geometric, WCAG 2.1 AA contrast, keyboard focus, font-load & runtime checks"
+    "Run deterministic geometric, dual-theme light/dark CDP, WCAG 2.1 AA contrast, keyboard focus, font-load & runtime checks"
   )
   .argument("<target>", "URL (e.g. http://localhost:3000) or local HTML file")
   .option("-v, --viewports <list>", "Viewports (e.g. desktop,mobile or 1440x900,390x844)")
-  .option("-t, --themes <list>", "Color schemes (light, dark, or light,dark)")
+  .option("-t, --themes <list>", "Color schemes via CDP Emulation.setEmulatedMedia (light, dark, or light,dark)")
   .option(
     "-s, --steps <steps...>",
     "Interactive DSL steps (click, dblclick, fill, select, hover, press, scroll, waitForSelector, waitForTimeout, checkpoint)"
@@ -74,6 +80,7 @@ program
   .option("-c, --config <path>", "Path to uiproof.config.json")
   .option("--center <selectors...>", "Extra selectors that must be centered in viewport")
   .option("--mask <selectors...>", "CSS selectors for dynamic regions (clocks, avatars, counters)")
+  .option("--touch-target-min <px>", "Minimum mobile touch target size in px (default: 32)")
   .option("--no-wcag", "Disable WCAG 2.1 AA color contrast probe")
   .option("--no-focus", "Disable real keyboard Tab focus & sticky-header occlusion probe")
   .option("--no-fonts", "Disable document.fonts load & fallback probe")
@@ -81,7 +88,9 @@ program
   .option("--mask-currency", "Mask currency amounts in Privacy Shield", false)
   .option("--redact <selectors...>", "Additional CSS selectors to redact before screenshot")
   .option("--no-privacy", "Disable Post-PixelLeak Privacy Shield (not recommended)")
-  .option("-o, --out <dir>", "Directory to save redacted screenshots & check-report.json")
+  .option("-o, --out <dir>", "Directory to save redacted screenshots, theme proof sheet & check-report.json")
+  .option("--sheet <path>", "Custom output path for dual-theme proof sheet PNG (when --themes light,dark)")
+  .option("--title <text>", "Custom title for dual-theme proof sheet PNG")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
@@ -102,6 +111,11 @@ program
       const maskSelectors = Array.from(
         new Set([...(cfg?.maskSelectors ?? []), ...parseMaskOption(opts.mask)])
       );
+      const touchTargetMinPx =
+        opts.touchTargetMin !== undefined ? Number(opts.touchTargetMin) : undefined;
+      if (touchTargetMinPx !== undefined && (!Number.isFinite(touchTargetMinPx) || touchTargetMinPx < 1)) {
+        throw new Error(`Invalid --touch-target-min "${opts.touchTargetMin}". Expected a positive number.`);
+      }
 
       const report = await runCheck({
         target,
@@ -114,6 +128,7 @@ program
         redactSelectors: opts.redact ?? cfg?.redactSelectors,
         maskSelectors,
         centerSelectors: opts.center ?? cfg?.centerSelectors,
+        touchTargetMinPx,
         probes: {
           wcagContrast: opts.wcag !== false && (cfg?.probes?.wcagContrast ?? true),
           keyboardFocus: opts.focus !== false && (cfg?.probes?.keyboardFocus ?? true),
@@ -122,7 +137,9 @@ program
         stress: Boolean(opts.stress || cfg?.stress),
         stressSelectors: cfg?.stressSelectors,
         outDir: opts.out,
-        saveScreenshots: Boolean(opts.out),
+        proofSheetPath: opts.sheet,
+        title: opts.title,
+        saveScreenshots: Boolean(opts.out || opts.sheet),
         executablePath: opts.chrome,
         clsThreshold: cfg?.clsThreshold,
         centerTolerancePx: cfg?.centerTolerancePx,
@@ -149,6 +166,95 @@ program
       process.exitCode = report.passed ? 0 : 1;
     } catch (err) {
       console.error(`uiproof check failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+program
+  .command("matrix")
+  .description(
+    "Capture a responsive breakpoint matrix (default: 375,768,1280,1440) in ONE Chromium session, checking overflow, touch targets (<44x44) & WCAG AA contrast, and composite a labeled 4-Viewport Responsive Proof Sheet PNG"
+  )
+  .argument("<target>", "URL (e.g. http://localhost:3000) or local HTML file")
+  .option("-w, --widths <list>", "Comma-separated breakpoint widths in px (default: 375,768,1280,1440)", "375,768,1280,1440")
+  .option("-t, --themes <list>", "Color schemes via CDP Emulation.setEmulatedMedia (light, dark, or light,dark)", "light")
+  .option("-s, --steps <steps...>", "Optional interactive DSL steps to execute before capturing each breakpoint")
+  .option("-c, --config <path>", "Path to uiproof.config.json (for auth & probe defaults)")
+  .option("--touch-target-min <px>", `Minimum touch target dimension on mobile/tablet widths (default: ${DEFAULT_TOUCH_TARGET_MIN_PX})`, String(DEFAULT_TOUCH_TARGET_MIN_PX))
+  .option("--strict-touch", "Treat undersized touch targets (<44x44px) as failing errors", false)
+  .option("--center <selectors...>", "Extra selectors that must be centered in viewport")
+  .option("--mask <selectors...>", "CSS selectors for dynamic regions")
+  .option("--no-wcag", "Disable WCAG 2.1 AA color contrast probe")
+  .option("--no-focus", "Disable real keyboard Tab focus probe")
+  .option("--no-fonts", "Disable document.fonts load probe")
+  .option("--mask-currency", "Mask currency amounts in Privacy Shield", false)
+  .option("--redact <selectors...>", "Additional CSS selectors to redact before screenshot")
+  .option("--no-privacy", "Disable Post-PixelLeak Privacy Shield (not recommended)")
+  .option("-o, --out <dir>", "Output directory for proof sheet PNG, screenshots & matrix-report.json", ".uiproof")
+  .option("--sheet <path>", "Custom output path for the Responsive Proof Sheet PNG")
+  .option("--title <text>", "Custom title for the Responsive Proof Sheet PNG")
+  .option("-f, --format <mode>", "Output format: console | agent | json", "console")
+  .option("--json", "Shorthand for --format json", false)
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (target: string, opts) => {
+    try {
+      const cfgPath = resolveConfigFilePath(opts.config);
+      const cfg = loadConfigFile(opts.config);
+      const format = opts.json ? "json" : opts.format;
+      const viewports = parseWidthsOption(opts.widths);
+      const themes = opts.themes
+        ? parseThemesOption(opts.themes)
+        : cfg?.themes ?? ["light"];
+      const steps = opts.steps
+        ? parseStepsOption(opts.steps)
+        : cfg?.steps ?? [];
+      const maskSelectors = Array.from(
+        new Set([...(cfg?.maskSelectors ?? []), ...parseMaskOption(opts.mask)])
+      );
+      const touchTargetMinPx = Number(opts.touchTargetMin);
+      if (!Number.isFinite(touchTargetMinPx) || touchTargetMinPx < 1) {
+        throw new Error(`Invalid --touch-target-min "${opts.touchTargetMin}". Expected a positive number.`);
+      }
+
+      const report = await runMatrix({
+        target,
+        widths: viewports,
+        themes,
+        steps,
+        auth: cfg?.auth,
+        privacy: opts.privacy !== false && (cfg?.privacy ?? true),
+        maskCurrency: Boolean(opts.maskCurrency || cfg?.maskCurrency),
+        redactSelectors: opts.redact ?? cfg?.redactSelectors,
+        maskSelectors,
+        centerSelectors: opts.center ?? cfg?.centerSelectors,
+        touchTargetMinPx,
+        strictTouchTargets: Boolean(opts.strictTouch),
+        probes: {
+          wcagContrast: opts.wcag !== false && (cfg?.probes?.wcagContrast ?? true),
+          keyboardFocus: opts.focus !== false && (cfg?.probes?.keyboardFocus ?? true),
+          fontLoad: opts.fonts !== false && (cfg?.probes?.fontLoad ?? true),
+        },
+        outDir: opts.out,
+        proofSheetPath: opts.sheet,
+        saveScreenshots: true,
+        title: opts.title,
+        executablePath: opts.chrome,
+        clsThreshold: cfg?.clsThreshold,
+        centerTolerancePx: cfg?.centerTolerancePx,
+        baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
+      });
+
+      if (format === "json") {
+        console.log(JSON.stringify(stripBase64(report), null, 2));
+      } else if (format === "agent") {
+        console.log(formatMatrixForAgent(report));
+      } else {
+        console.log(formatMatrixForConsole(report));
+      }
+
+      process.exitCode = report.passed ? 0 : 1;
+    } catch (err) {
+      console.error(`uiproof matrix failed: ${err instanceof Error ? err.message : String(err)}`);
       process.exitCode = 2;
     }
   });
@@ -562,7 +668,7 @@ program
 
 program
   .command("init")
-  .description("Create a starter v0.2.0 uiproof.config.json in the current directory")
+  .description("Create a starter v0.3.0 uiproof.config.json in the current directory")
   .action(() => {
     const dest = path.resolve(process.cwd(), "uiproof.config.json");
     if (fs.existsSync(dest)) {
@@ -605,7 +711,7 @@ program
 
 program
   .command("mcp")
-  .description("Start the built-in 7-tool stdio MCP server for Claude Code, Codex, and Cursor")
+  .description("Start the built-in 8-tool stdio MCP server for Claude Code, Codex, and Cursor")
   .action(async () => {
     await startMcpServer();
   });

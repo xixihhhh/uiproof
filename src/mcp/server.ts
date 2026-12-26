@@ -8,20 +8,24 @@ import {
   updateBaseline,
 } from "../baseline/manager.js";
 import {
+  DEFAULT_TOUCH_TARGET_MIN_PX,
   UIPROOF_VERSION,
   parseMaskOption,
   parseStepsOption,
   parseThemesOption,
   parseViewportsOption,
+  parseWidthsOption,
 } from "../config.js";
 import {
   formatBaselineCompareForAgent,
   formatCheckForAgent,
   formatDiffForAgent,
+  formatMatrixForAgent,
   formatSuiteForAgent,
 } from "../format/agent-formatter.js";
 import { runCheck } from "../runner/check-runner.js";
 import { runDiff } from "../runner/diff-runner.js";
+import { runMatrix } from "../runner/matrix-runner.js";
 import { runSuite } from "../runner/suite-runner.js";
 import type { CheckIssue, UiproofConfigFile } from "../types.js";
 
@@ -43,14 +47,17 @@ export function createUiproofMcpServer(): McpServer {
   // Tool 1: uiproof_check
   server.tool(
     "uiproof_check",
-    "Run deterministic geometric, WCAG 2.1 AA contrast, real keyboard Tab focus & sticky-header occlusion, font-load, and runtime UI checks across viewports with Post-PixelLeak Privacy Shield ON by default. Returns <400-token repair payload + local screenshot paths.",
+    "Run deterministic geometric, dual-theme light/dark CDP (prefers-color-scheme), WCAG 2.1 AA contrast, real keyboard Tab focus & sticky-header occlusion, font-load, and runtime UI checks across viewports with Post-PixelLeak Privacy Shield ON by default. Returns <400-token repair payload + per-theme results + local screenshot/proof sheet paths.",
     {
       target: z.string().describe("URL (http://localhost:3000) or local HTML file path"),
       viewports: z
         .string()
         .optional()
         .describe("Comma-separated presets or WxH (default: 'desktop,mobile')"),
-      themes: z.string().optional().describe("Comma-separated themes: 'light', 'dark', or 'light,dark'"),
+      themes: z
+        .string()
+        .optional()
+        .describe("Comma-separated CDP emulated themes: 'light', 'dark', or 'light,dark'"),
       steps: z
         .string()
         .optional()
@@ -61,7 +68,7 @@ export function createUiproofMcpServer(): McpServer {
         .describe("Optional CSS selectors for dynamic regions (clocks, avatars, counters)"),
       privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
       maskCurrency: z.boolean().optional().describe("Also mask currency figures ($1,234.56)"),
-      outDir: z.string().optional().describe("Local directory for redacted screenshots (default: .uiproof)"),
+      outDir: z.string().optional().describe("Local directory for redacted screenshots & dual-theme proof sheet (default: .uiproof)"),
     },
     async (args) => {
       const report = await runCheck({
@@ -85,9 +92,20 @@ export function createUiproofMcpServer(): McpServer {
             type: "text",
             text: `${agentSummary}\n\nJSON_META=${JSON.stringify({
               passed: compactJson.passed,
+              themes: compactJson.themes,
               errorCount: compactJson.errorCount,
               warningCount: compactJson.warningCount,
+              darkModeContrastFailureCount: compactJson.darkModeContrastFailureCount ?? 0,
+              themeResults: (compactJson.themeResults ?? []).map((t) => ({
+                theme: t.theme,
+                passed: t.passed,
+                errorCount: t.errorCount,
+                warningCount: t.warningCount,
+                wcagContrastErrors: t.wcagContrastErrors,
+                darkModeContrastFailures: t.darkModeContrastFailures,
+              })),
               privacy: compactJson.privacySummary.summary,
+              proofSheetPath: compactJson.proofSheetPath,
               screenshots: compactJson.captures.map((c) => c.screenshotPath).filter(Boolean),
             })}`,
           },
@@ -152,12 +170,14 @@ export function createUiproofMcpServer(): McpServer {
         .optional()
         .describe("Additional CSS selectors that must be centered in viewport after interaction"),
       viewports: z.string().optional().describe("Comma-separated viewports (default: 'desktop,mobile')"),
+      themes: z.string().optional().describe("Comma-separated themes: 'light', 'dark', or 'light,dark'"),
       outDir: z.string().optional().describe("Optional local output directory for screenshots"),
     },
     async (args) => {
       const report = await runCheck({
         target: args.target,
         viewports: parseViewportsOption(args.viewports),
+        themes: parseThemesOption(args.themes),
         steps: parseStepsOption(args.steps),
         centerSelectors: args.centerSelectors,
         privacy: true,
@@ -183,6 +203,7 @@ export function createUiproofMcpServer(): McpServer {
     {
       target: z.string().describe("URL or local HTML file path"),
       viewports: z.string().optional().describe("Comma-separated viewports (default: 'desktop,mobile')"),
+      themes: z.string().optional().describe("Comma-separated themes: 'light', 'dark', or 'light,dark'"),
       stressSelectors: z
         .array(z.string())
         .optional()
@@ -193,6 +214,7 @@ export function createUiproofMcpServer(): McpServer {
       const report = await runCheck({
         target: args.target,
         viewports: parseViewportsOption(args.viewports),
+        themes: parseThemesOption(args.themes),
         steps: parseStepsOption(args.steps),
         stress: true,
         stressSelectors: args.stressSelectors,
@@ -265,13 +287,20 @@ export function createUiproofMcpServer(): McpServer {
       };
 
       const allIssues = filteredCaptures.flatMap((c) => c.issues);
+      const darkModeContrastFailures = filteredCaptures
+        .filter((c) => c.theme === "dark")
+        .flatMap((c) => c.issues)
+        .filter((i) => i.kind === "wcag-contrast" && i.severity === "error").length;
+
       return {
         content: [
           {
             type: "text",
             text: `${formatCheckForAgent(a11yReport)}\n\nA11Y_META=${JSON.stringify({
               passed: a11yReport.passed,
+              themes: a11yReport.themes,
               wcagContrastErrors: allIssues.filter((i) => i.kind === "wcag-contrast").length,
+              darkModeContrastFailures,
               keyboardFocusErrors: allIssues.filter((i) => i.kind === "keyboard-focus").length,
               fontLoadErrors: allIssues.filter((i) => i.kind === "font-load").length,
             })}`,
@@ -430,6 +459,89 @@ export function createUiproofMcpServer(): McpServer {
               errorCount: report.errorCount,
               warningCount: report.warningCount,
               privacy: report.privacySummary.summary,
+            })}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 8: uiproof_matrix
+  server.tool(
+    "uiproof_matrix",
+    "Run a Responsive Breakpoint Matrix Proof across multiple widths (default: 375,768,1280,1440) and optional dual-theme (light,dark) in ONE headless Chromium session. Checks horizontal overflow (scrollWidth > innerWidth), touch targets (<44x44px on mobile/tablet), WCAG 2.1 AA contrast & layout probes, and composites a labeled 4-Viewport Responsive Proof Sheet PNG.",
+    {
+      target: z.string().describe("URL (http://localhost:3000) or local HTML file path"),
+      widths: z
+        .string()
+        .optional()
+        .describe("Comma-separated widths in px (default: '375,768,1280,1440')"),
+      themes: z
+        .string()
+        .optional()
+        .describe("Comma-separated CDP emulated themes: 'light', 'dark', or 'light,dark' (default: 'light')"),
+      steps: z.string().optional().describe("Optional interaction steps separated by ';;'"),
+      touchTargetMinPx: z
+        .number()
+        .optional()
+        .describe(`Minimum touch target size in px on mobile/tablet widths (default: ${DEFAULT_TOUCH_TARGET_MIN_PX})`),
+      strictTouchTargets: z
+        .boolean()
+        .optional()
+        .describe("Treat undersized touch targets as failing errors (default: false)"),
+      maskSelectors: z
+        .array(z.string())
+        .optional()
+        .describe("Optional CSS selectors for dynamic regions"),
+      privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
+      outDir: z
+        .string()
+        .optional()
+        .describe("Output directory for matrix-proof-sheet.png & matrix-report.json (default: .uiproof)"),
+      title: z.string().optional().describe("Optional title for the Responsive Proof Sheet PNG"),
+    },
+    async (args) => {
+      const report = await runMatrix({
+        target: args.target,
+        widths: parseWidthsOption(args.widths),
+        themes: parseThemesOption(args.themes),
+        steps: parseStepsOption(args.steps),
+        touchTargetMinPx: args.touchTargetMinPx ?? DEFAULT_TOUCH_TARGET_MIN_PX,
+        strictTouchTargets: args.strictTouchTargets ?? false,
+        maskSelectors: args.maskSelectors,
+        privacy: args.privacy ?? true,
+        outDir: args.outDir ? path.resolve(args.outDir) : path.resolve(".uiproof"),
+        saveScreenshots: true,
+        title: args.title,
+      });
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${formatMatrixForAgent(report)}\n\nJSON_META=${JSON.stringify({
+              passed: report.passed,
+              widths: report.widths,
+              themes: report.themes,
+              errorCount: report.errorCount,
+              warningCount: report.warningCount,
+              overflowBreakpointCount: report.overflowBreakpointCount,
+              smallTouchTargetCount: report.smallTouchTargetCount,
+              wcagContrastErrorCount: report.wcagContrastErrorCount,
+              darkModeContrastFailureCount: report.darkModeContrastFailureCount,
+              proofSheetPath: report.proofSheetPath,
+              breakpoints: report.breakpoints.map((b) => ({
+                label: b.label,
+                category: b.category,
+                width: b.viewport.width,
+                height: b.viewport.height,
+                theme: b.theme,
+                passed: b.passed,
+                horizontalOverflowPx: b.horizontalOverflowPx,
+                smallTouchTargetCount: b.smallTouchTargetCount,
+                wcagContrastErrors: b.wcagContrastErrors,
+                darkModeContrastFailures: b.darkModeContrastFailures,
+              })),
             })}`,
           },
         ],

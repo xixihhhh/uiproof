@@ -33,20 +33,29 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run full test suite (Unit + WCAG + Baselines + Suite + 7-Tool MCP + Chromium E2E)
+      - name: Run full test suite (Unit + WCAG + Dual-Theme CDP + Responsive Matrix + Baselines + Suite + 8-Tool MCP + Chromium E2E)
         run: npm test
 
-      - name: Verify CLI check, suite, pr-markdown & dogfood docs check
+      - name: Verify CLI check/prove (dual-theme), matrix, suite, pr-markdown & dogfood docs check
         run: |
+          node dist/cli.js --version
           node dist/cli.js check examples/demo-app/after-fixed.html \
             --config examples/demo-app/uiproof.config.json \
             --format agent
           node dist/cli.js suite examples/demo-app/uiproof.config.json \
             --format agent
-          node dist/cli.js check docs/index.html --format agent
+          node dist/cli.js prove docs/index.html \
+            --themes light,dark \
+            --out /tmp/uiproof-ci-themes \
+            --format agent
+          test -s /tmp/uiproof-ci-themes/theme-proof-sheet.png
+          node dist/cli.js matrix docs/index.html \
+            --widths 375,768,1280,1440 \
+            --out /tmp/uiproof-ci-matrix \
+            --format agent
+          test -s /tmp/uiproof-ci-matrix/matrix-proof-sheet.png
           node dist/cli.js check docs/assets/demo-report.html --format agent
           node dist/cli.js pr-markdown \
-            --target examples/demo-app/after-fixed.html \
-            --config examples/demo-app/uiproof.config.json \
+            --input /tmp/uiproof-ci-matrix/matrix-report.json \
             --out /tmp/uiproof-ci-pr-proof.md
           test -s /tmp/uiproof-ci-pr-proof.md

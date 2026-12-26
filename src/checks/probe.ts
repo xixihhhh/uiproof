@@ -1,17 +1,27 @@
 import type { Page } from "playwright-core";
-import type { CheckIssue, RuntimeLogEntry, ViewportSpec } from "../types.js";
+import type {
+  CheckIssue,
+  IssueSeverity,
+  LayoutMetrics,
+  RuntimeLogEntry,
+  ViewportSpec,
+} from "../types.js";
 
 export interface ProbeConfig {
   viewport: ViewportSpec;
   centerSelectors?: string[];
   centerTolerancePx?: number;
   clsThreshold?: number;
+  touchTargetMinPx?: number;
+  touchTargetSeverity?: IssueSeverity;
+  checkTouchTargets?: boolean;
   runtimeLogs: RuntimeLogEntry[];
 }
 
 export interface ProbeResult {
   title: string;
   clsScore: number;
+  layoutMetrics: LayoutMetrics;
   issues: CheckIssue[];
 }
 
@@ -34,7 +44,7 @@ const CLS_INIT_SCRIPT = `(() => {
   } catch (_) {}
 })();`;
 
-const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, isMobile, centerTolerance, extraCenters }) => {
+const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, checkTouchTargets, touchTargetMinPx, touchTargetSeverity, centerTolerance, extraCenters }) => {
   const issues = [];
   let issueSeq = 0;
   const nextId = (prefix) => prefix + "-" + (++issueSeq);
@@ -91,11 +101,22 @@ const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, isMobile, centerTolerance, extr
     };
   }
 
-  // CHECK 1: Horizontal Overflow
+  // CHECK 1: Horizontal Overflow (scrollWidth > innerWidth / clientWidth)
   const docEl = document.documentElement;
   const docScrollW = Math.max(docEl.scrollWidth, document.body ? document.body.scrollWidth : 0);
-  const docClientW = docEl.clientWidth || vpWidth;
-  const rootOverflowPx = Math.round(docScrollW - docClientW);
+  const docInnerW = window.innerWidth || vpWidth;
+  const docClientW = docEl.clientWidth || docInnerW;
+  const rootOverflowPx = Math.max(
+    0,
+    Math.round(Math.max(docScrollW - docClientW, docScrollW - docInnerW))
+  );
+  const layoutMetrics = {
+    scrollWidth: Math.round(docScrollW),
+    innerWidth: Math.round(docInnerW),
+    clientWidth: Math.round(docClientW),
+    horizontalOverflowPx: rootOverflowPx,
+    hasHorizontalOverflow: rootOverflowPx > 2,
+  };
 
   if (rootOverflowPx > 2) {
     const offenders = [];
@@ -178,6 +199,7 @@ const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, isMobile, centerTolerance, extr
       metrics: {
         overflowPx: rootOverflowPx,
         scrollWidth: docScrollW,
+        innerWidth: docInnerW,
         clientWidth: docClientW,
       },
       box,
@@ -530,42 +552,68 @@ const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, isMobile, centerTolerance, extr
     }
   }
 
-  // CHECK 7: Small Touch Targets (Mobile) & Sibling Text Overlap
-  if (isMobile) {
+  // CHECK 7: Small Touch Targets (Mobile / Touch Widths) & Sibling Text Overlap
+  if (checkTouchTargets) {
     let smallTargetCount = 0;
+    const maxTouchIssues = touchTargetMinPx >= 44 ? 6 : 3;
     for (const el of interactiveEls) {
-      if (smallTargetCount >= 3) break;
+      if (smallTargetCount >= maxTouchIssues) break;
       if (!isVisible(el)) continue;
       const rect = el.getBoundingClientRect();
       if (rect.bottom < 0 || rect.top > vpHeight) continue;
       if (el.tagName === "A" && el.parentElement && el.parentElement.tagName === "P") continue;
-      const minDim = Math.round(Math.min(rect.width, rect.height));
-      if (minDim < 32) {
+      const wPx = Math.round(rect.width);
+      const hPx = Math.round(rect.height);
+      const minDim = Math.min(wPx, hPx);
+      if (wPx < touchTargetMinPx || hPx < touchTargetMinPx) {
         const sel = cssSelector(el);
         issues.push({
           id: nextId("touch"),
           kind: "touch-target-or-overlap",
-          severity: "warning",
+          severity: touchTargetSeverity || "warning",
           selector: sel,
           summary:
             "Small mobile touch target " +
             sel +
             " (" +
-            Math.round(rect.width) +
+            wPx +
             "×" +
-            Math.round(rect.height) +
-            "px < 32px)",
+            hPx +
+            "px < " +
+            touchTargetMinPx +
+            "×" +
+            touchTargetMinPx +
+            "px)",
           details:
             "Interactive control " +
             sel +
-            " has minimum dimension " +
+            " measures " +
+            wPx +
+            "×" +
+            hPx +
+            "px (min dimension " +
             minDim +
-            "px on mobile viewport (" +
+            "px < " +
+            touchTargetMinPx +
+            "px) on touch viewport (" +
             vpWidth +
             "px).",
-          metrics: { width: Math.round(rect.width), height: Math.round(rect.height), minDimPx: minDim },
+          metrics: {
+            width: wPx,
+            height: hPx,
+            minDimPx: minDim,
+            requiredPx: touchTargetMinPx,
+            undersizedTouchTarget: true,
+          },
           box: toBox(rect),
-          fixHint: "Increase padding or min-height/min-width to at least 36px–44px on " + sel + ".",
+          fixHint:
+            "Increase padding or min-width/min-height to at least " +
+            touchTargetMinPx +
+            "×" +
+            touchTargetMinPx +
+            "px on " +
+            sel +
+            ".",
         });
         smallTargetCount++;
       }
@@ -642,6 +690,7 @@ const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, isMobile, centerTolerance, extr
   return {
     title: document.title || "",
     clsScore,
+    layoutMetrics,
     issues,
   };
 })`;
@@ -660,11 +709,17 @@ export async function runDomProbe(page: Page, config: ProbeConfig): Promise<Prob
   const centerTolerancePx = config.centerTolerancePx ?? 16;
   const clsThreshold = config.clsThreshold ?? 0.1;
   const extraCenterSelectors = config.centerSelectors ?? [];
+  const touchTargetMinPx = config.touchTargetMinPx ?? 32;
+  const touchTargetSeverity = config.touchTargetSeverity ?? "warning";
+  const checkTouchTargets =
+    config.checkTouchTargets ?? Boolean(config.viewport.isMobile || config.viewport.width <= 500);
 
   const payload = {
     vpWidth: config.viewport.width,
     vpHeight: config.viewport.height,
-    isMobile: Boolean(config.viewport.isMobile || config.viewport.width <= 500),
+    checkTouchTargets,
+    touchTargetMinPx,
+    touchTargetSeverity,
     centerTolerance: centerTolerancePx,
     extraCenters: extraCenterSelectors,
   };
@@ -713,6 +768,7 @@ export async function runDomProbe(page: Page, config: ProbeConfig): Promise<Prob
   return {
     title: raw.title,
     clsScore: raw.clsScore,
+    layoutMetrics: raw.layoutMetrics,
     issues,
   };
 }

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Browser } from "playwright-core";
+import type { Browser, CDPSession } from "playwright-core";
 import { withBrowser } from "../browser.js";
 import { installClsObserver } from "../checks/probe.js";
 import {
@@ -20,9 +20,12 @@ import type {
   ScenarioCapture,
   StepAction,
   ThemeMode,
+  ThemeSummary,
   ViewportSpec,
 } from "../types.js";
+import { renderDualThemeProofPng } from "../visual/compositor.js";
 import {
+  applyCdpColorScheme,
   collectMaskRegions,
   createConfiguredContext,
   executeStep,
@@ -59,9 +62,12 @@ export async function runCapturesForScenario(
 
   const runtimeLogs: RuntimeLogEntry[] = [];
   const captures: ScenarioCapture[] = [];
+  let cdpSession: CDPSession | undefined;
 
   try {
     const page = await context.newPage();
+    // Explicitly apply prefers-color-scheme via CDP Emulation.setEmulatedMedia
+    cdpSession = await applyCdpColorScheme(context, page, theme);
     await installClsObserver(page);
 
     page.on("pageerror", (err) => {
@@ -103,9 +109,13 @@ export async function runCapturesForScenario(
 
       const postProbe = await runAllProbes(page, {
         viewport,
+        theme,
         centerSelectors: mergedCenters,
         centerTolerancePx: options.centerTolerancePx,
         clsThreshold: options.clsThreshold,
+        touchTargetMinPx: options.touchTargetMinPx,
+        touchTargetSeverity: options.touchTargetSeverity,
+        checkTouchTargets: options.checkTouchTargets,
         runtimeLogs,
         probes: options.probes,
         includeKeyboardFocus: params.runFocusInPost,
@@ -162,6 +172,7 @@ export async function runCapturesForScenario(
         url: page.url() || url,
         title: postProbe.title,
         clsScore: postProbe.clsScore,
+        layoutMetrics: postProbe.layoutMetrics,
         issues: combinedIssues,
         privacy,
         runtimeLogs: [...runtimeLogs],
@@ -219,9 +230,13 @@ export async function runCapturesForScenario(
       if (steps.length > 0) {
         const preProbe = await runAllProbes(page, {
           viewport,
+          theme,
           centerSelectors: options.centerSelectors,
           centerTolerancePx: options.centerTolerancePx,
           clsThreshold: options.clsThreshold,
+          touchTargetMinPx: options.touchTargetMinPx,
+          touchTargetSeverity: options.touchTargetSeverity,
+          checkTouchTargets: options.checkTouchTargets,
           runtimeLogs: [],
           probes: options.probes,
           includeKeyboardFocus: true,
@@ -249,8 +264,42 @@ export async function runCapturesForScenario(
 
     return captures;
   } finally {
+    if (cdpSession) {
+      await cdpSession.detach().catch(() => {});
+    }
     await context.close();
   }
+}
+
+export function summarizeByTheme(
+  captures: ScenarioCapture[],
+  themes: ThemeMode[]
+): ThemeSummary[] {
+  return themes.map((theme) => {
+    const themeCaps = captures.filter((c) => c.theme === theme);
+    const issues = themeCaps.flatMap((c) => c.issues);
+    const errorCount = issues.filter((i) => i.severity === "error").length;
+    const warningCount = issues.filter((i) => i.severity === "warning").length;
+    const wcagContrastErrors = issues.filter(
+      (i) => i.kind === "wcag-contrast" && i.severity === "error"
+    ).length;
+    const darkModeContrastFailures = theme === "dark" ? wcagContrastErrors : 0;
+    const screenshots = themeCaps
+      .map((c) => c.screenshotPath)
+      .filter((p): p is string => Boolean(p));
+
+    return {
+      theme,
+      passed: errorCount === 0,
+      errorCount,
+      warningCount,
+      wcagContrastErrors,
+      darkModeContrastFailures,
+      captureCount: themeCaps.length,
+      screenshots,
+      issues,
+    };
+  });
 }
 
 export async function runCaptureWithBrowser(
@@ -298,17 +347,43 @@ export async function runCheckWithBrowser(
     }
   }
 
-  return {
+  const themeResults = summarizeByTheme(captures, themes);
+  const darkModeContrastFailureCount = themeResults.reduce(
+    (sum, r) => sum + r.darkModeContrastFailures,
+    0
+  );
+
+  const report: CheckReport = {
     tool: "uiproof",
     version: UIPROOF_VERSION,
     timestamp: new Date().toISOString(),
     target: options.target,
     passed: errorCount === 0,
+    themes,
     errorCount,
     warningCount,
+    darkModeContrastFailureCount,
     privacySummary: mergePrivacyAudits(captures.map((c) => c.privacy)),
+    themeResults,
     captures,
   };
+
+  if (
+    themes.length > 1 &&
+    options.saveScreenshots !== false &&
+    (options.proofSheetPath || options.outDir)
+  ) {
+    const targetSheet =
+      options.proofSheetPath ?? path.resolve(options.outDir!, "theme-proof-sheet.png");
+    report.proofSheetPath = await renderDualThemeProofPng(
+      browser,
+      report,
+      targetSheet,
+      options.title
+    );
+  }
+
+  return report;
 }
 
 export async function runCheck(options: CheckOptions): Promise<CheckReport> {

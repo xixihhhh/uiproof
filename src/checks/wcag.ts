@@ -1,5 +1,5 @@
 import type { Page } from "playwright-core";
-import type { CheckIssue, ViewportSpec } from "../types.js";
+import type { CheckIssue, ThemeMode, ViewportSpec } from "../types.js";
 
 export interface RgbaColor {
   r: number;
@@ -157,7 +157,7 @@ export function evaluateContrast(
   };
 }
 
-const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
+const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight, theme }) => {
   function cssSelector(el) {
     if (el.id) return "#" + CSS.escape(el.id);
     const testId = el.getAttribute("data-testid") || el.getAttribute("data-uiproof");
@@ -249,7 +249,12 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
     }
     chain.reverse(); // root -> leaf
 
-    let bg = { r: 255, g: 255, b: 255, a: 1 };
+    const rootColorScheme = (window.getComputedStyle(document.documentElement).colorScheme || "").toLowerCase();
+    const bodyColorScheme = document.body ? (window.getComputedStyle(document.body).colorScheme || "").toLowerCase() : "";
+    const isDarkCanvas =
+      theme === "dark" &&
+      (rootColorScheme.includes("dark") || bodyColorScheme.includes("dark"));
+    let bg = isDarkCanvas ? { r: 18, g: 18, b: 18, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
     let cumulativeOpacity = 1;
 
     for (const node of chain) {
@@ -356,13 +361,18 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
     if (seenKey.has(key)) continue;
     seenKey.add(key);
 
+    const isDarkTheme = theme === "dark";
+    const modePrefix = isDarkTheme ? "Dark-mode WCAG AA contrast " : "WCAG AA contrast ";
+    const detailsPrefix = isDarkTheme ? "In dark mode (prefers-color-scheme: dark), text " : "Text ";
+    const fixPrefix = isDarkTheme ? "Adjust dark-mode foreground color on " : "Adjust foreground color on ";
+
     issues.push({
       id: "wcag-" + (++seq),
       kind: "wcag-contrast",
       severity: "error",
       selector: f.sel,
       summary:
-        "WCAG AA contrast " +
+        modePrefix +
         f.ratio +
         ":1 (< " +
         f.required +
@@ -376,7 +386,8 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
         f.bgHex +
         ")",
       details:
-        'Text "' +
+        detailsPrefix +
+        '"' +
         f.sample +
         '" (' +
         f.fontSizePx +
@@ -399,6 +410,8 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
         fontSizePx: f.fontSizePx,
         fontWeight: f.fontWeight,
         isLargeText: f.isLarge,
+        theme: theme || "light",
+        ...(isDarkTheme ? { darkModeContrastFailure: true } : {}),
       },
       box: f.box,
       css: {
@@ -408,7 +421,7 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
         fontWeight: String(f.fontWeight),
       },
       fixHint:
-        "Adjust foreground color on " +
+        fixPrefix +
         f.sel +
         " from " +
         f.fgHex +
@@ -431,9 +444,10 @@ const WCAG_CONTRAST_PROBE_SCRIPT = `(({ vpWidth, vpHeight }) => {
  */
 export async function runWcagContrastProbe(
   page: Page,
-  viewport: ViewportSpec
+  viewport: ViewportSpec,
+  theme: ThemeMode = "light"
 ): Promise<CheckIssue[]> {
-  const payload = { vpWidth: viewport.width, vpHeight: viewport.height };
+  const payload = { vpWidth: viewport.width, vpHeight: viewport.height, theme };
   return (await page.evaluate(
     `${WCAG_CONTRAST_PROBE_SCRIPT}(${JSON.stringify(payload)})`
   )) as CheckIssue[];

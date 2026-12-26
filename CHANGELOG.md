@@ -6,11 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+### Added
+- **Dual-Theme Light/Dark Proof (`uiproof prove <url> --themes light,dark`)**: Emulates `prefers-color-scheme` directly via CDP `Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: theme }] })` to run full visual, WCAG 2.1 AA contrast, and layout probes in both light and dark modes from a single command. Explicitly flags dark-mode text-on-dark contrast failures (`darkModeContrastFailureCount`, `themeResults`), emits structured agent/JSON reports, and renders a side-by-side Retina **Dual-Theme Proof Sheet PNG** (`theme-proof-sheet.png`).
+- **Responsive Breakpoint Matrix Proof (`uiproof matrix <url> --widths 375,768,1280,1440`)**: Captures all specified breakpoints (default `375,768,1280,1440`, optionally combined with `--themes light,dark`) in **ONE shared headless Chromium session**, checking horizontal overflow (`scrollWidth > innerWidth`), `<44×44px` touch target sizes on mobile/tablet widths (`--touch-target-min`, `--strict-touch`), and WCAG AA contrast/layout probes at each width. Composites a crisp labeled **4-Viewport Responsive Proof Sheet PNG** (`matrix-proof-sheet.png`) + `matrix-report.json` + `<400`-token agent report.
+- **8-Tool Native Stdio MCP Server (`uiproof mcp`)**: Added `uiproof_matrix` alongside dual-theme `themes: "light,dark"` support and per-theme dark contrast metadata across `uiproof_check`, `uiproof_audit_a11y`, `uiproof_probe_interaction`, and `uiproof_stress_test`.
+- **Reusable GitHub Action `matrix` Mode & PR Markdown**: `action.yml` now supports `mode: matrix` with `widths` and `themes` inputs, and `uiproof pr-markdown` renders Post-PixelLeak safe tables for `matrix-report.json` and dual-theme `check-report.json`.
+- **Homebrew Distribution**: Added `brew install xixihhhh/tap/uiproof` support alongside zero-install GitHub Release `.tgz` distribution.
+
 ### Security & Maintenance
-- Upgraded `vitest` to `^5.1.2`, `zod` to `^4.6.7`, and `@modelcontextprotocol/sdk` to `^1.32.3`, resolving critical/high dependency advisories (`npm audit --audit-level=high` clean).
-- Added `.github/workflows/security.yml` for continuous `npm audit --audit-level=high` scanning alongside weekly Dependabot updates.
-- Replaced bare `npx uiproof` references in `skills/uiproof/SKILL.md`, issue templates, and `pr-guide` output with zero-404 GitHub Release `.tgz` commands.
-- Added `CHANGELOG.md` and branded `docs/404.html`.
+- Upgraded `vitest` to `^5.1.2`, `zod` to `^4.6.7`, and `@modelcontextprotocol/sdk` to `^1.32.3`, keeping `npm audit --audit-level=high` at **0 vulnerabilities**.
+- Added `.github/workflows/security.yml` for continuous high/critical dependency auditing alongside weekly Dependabot updates.
+- Replaced bare `npx uiproof` references across docs, `skills/uiproof/SKILL.md`, issue templates, and `pr-guide` with zero-404 GitHub Release `.tgz` & Homebrew commands.
+- Added branded `docs/404.html` and native `@media (prefers-color-scheme: dark)` support on `docs/index.html`.
 
 ## [0.2.0] - 2026-12-26
 
@@ -34,7 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Deterministic geometric probes across Desktop (`1440×900`) and Mobile (`390×844`) catching centering offsets (`dx/dy`), horizontal overflow, touch-target violations, and z-index click occlusion.
 - Built-in Post-PixelLeak Privacy Shield (ON by default) masking emails, phones, tokens, JWTs, passwords, and `[data-private]` regions prior to capture, plus local `proof-strip.png` and safe text-only `PR_PROOF.md` generation.
 
-[Unreleased]: https://github.com/xixihhhh/uiproof/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/xixihhhh/uiproof/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/xixihhhh/uiproof/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/xixihhhh/uiproof/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/xixihhhh/uiproof/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/xixihhhh/uiproof/releases/tag/v0.1.0

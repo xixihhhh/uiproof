@@ -4,9 +4,9 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>uiproof — Local-First Interactive Visual Verification &amp; Post-PixelLeak PR Proof Gate</title>
-<meta name="description" content="Stop letting Coding Agents lie about UI — or leak internal screenshots. Multi-route declarative suites, WCAG 2.1 AA contrast, real keyboard Tab focus & sticky-header occlusion, golden baselines, 3-mode offline Proof Studio, reusable GitHub Action, and 7-tool stdio MCP server." />
-<meta property="og:title" content="uiproof v0.2.0 — Stop Letting Coding Agents Lie About UI" />
-<meta property="og:description" content="Local-first interactive visual verification, WCAG AA & focus probing, local golden baselines & Post-PixelLeak PR proof gate." />
+<meta name="description" content="Stop letting Coding Agents lie about UI — or ship dark-mode contrast bugs, mobile overflow, or leaked internal screenshots. Dual-theme Light/Dark CDP proof, 4-viewport responsive breakpoint matrix, WCAG 2.1 AA contrast, real keyboard Tab focus, golden baselines, 3-mode offline Proof Studio, reusable GitHub Action, and 8-tool stdio MCP server." />
+<meta property="og:title" content="uiproof v0.3.0 — Stop Letting Coding Agents Lie About UI" />
+<meta property="og:description" content="Local-first dual-theme Light/Dark CDP proof, 4-viewport responsive matrix, WCAG AA & focus probing, local golden baselines & Post-PixelLeak PR proof gate." />
 <meta property="og:image" content="https://xixihhhh.github.io/uiproof/assets/social-preview.png" />
 <meta property="og:url" content="https://xixihhhh.github.io/uiproof/" />
 <meta name="twitter:card" content="summary_large_image" />
@@ -56,6 +56,25 @@
     --specimen-border: rgba(255, 255, 255, 0.14);
     --specimen-ink: #FAFAFA;
     --specimen-muted: #A1A1AA;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #09090B;
+      --surface: #111113;
+      --well: #18181B;
+      --hairline: rgba(255, 255, 255, 0.10);
+      --hairline-strong: rgba(255, 255, 255, 0.20);
+      --ink: #FAFAFA;
+      --ink-2: #D4D4D8;
+      --muted: #A1A1AA;
+      --vermilion: #EF4444;
+      --forest: #4ADE80;
+      --amber: #F59E0B;
+      --specimen-bg: #09090B;
+      --specimen-border: rgba(255, 255, 255, 0.14);
+      --specimen-ink: #FAFAFA;
+      --specimen-muted: #A1A1AA;
+    }
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html {
@@ -334,7 +353,7 @@
           <circle cx="12" cy="12" r="2" fill="#DC2626"/>
         </svg>
         <span>uiproof</span>
-        <span class="brand-ver">v0.2.0</span>
+        <span class="brand-ver">v0.3.0</span>
       </a>
       <nav class="nav-right" aria-label="Primary">
         <a class="nav-link" href="assets/demo-report.html">3-Mode Studio</a>
@@ -355,19 +374,19 @@
               <path d="M8 1.5L2.5 3.75V7.8c0 3.35 2.35 5.8 5.5 6.7 3.15-.9 5.5-3.35 5.5-6.7V3.75L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
               <path d="M5.75 8.1l1.55 1.55 3.1-3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="round"/>
             </svg>
-            <span>Post-PixelLeak Proof Gate · v0.2.0 · 7-Tool MCP</span>
+            <span>Post-PixelLeak Proof Gate · v0.3.0 · Dual-Theme CDP &amp; 4-Viewport Matrix</span>
           </div>
           <h1>Stop letting Coding Agents lie about UI.</h1>
           <p class="hero-lead">
-            Deterministic interactive browser verification, WCAG 2.1 AA contrast &amp; real keyboard Tab focus probing,
-            local SHA-256 golden baselines, and a 3-mode offline Proof Studio — with automatic PII redaction and zero public uploads.
+            Deterministic dual-theme Light/Dark CDP proof, 4-viewport responsive breakpoint matrix (375/768/1280/1440),
+            WCAG 2.1 AA contrast &amp; real keyboard Tab focus probing, local SHA-256 golden baselines, and a 3-mode offline Proof Studio — with automatic PII redaction and zero public uploads.
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="assets/demo-report.html">Open 3-Mode Proof Studio →</a>
             <a class="btn btn-secondary" href="https://github.com/xixihhhh/uiproof">Star on GitHub</a>
           </div>
           <div class="cmd-strip">
-            <code id="hero-cmd">npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof diff before.html after.html --steps "click:#open-modal"</code>
+            <code id="hero-cmd">brew install xixihhhh/tap/uiproof &amp;&amp; uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark</code>
             <button class="cmd-copy" id="hero-copy" type="button">Copy</button>
           </div>
         </div>
@@ -440,19 +459,19 @@
         </div>
         <div class="bento-frame">
           <article class="bento-cell">
-            <div class="cell-num"><span>01 / DECLARATIVE SUITES</span><span class="reg" aria-hidden="true">+</span></div>
-            <h3>Multi-route, multi-checkpoint DSL</h3>
-            <p>Run <code>uiproof suite</code> with auth injection (<code>cookies</code>, <code>headers</code>, <code>localStorage</code>, <code>storageState</code>) and full interaction verbs (<code>click</code>, <code>dblclick</code>, <code>fill</code>, <code>select</code>, <code>hover</code>, <code>press</code>, <code>scroll</code>, named <code>checkpoint</code>).</p>
+            <div class="cell-num"><span>01 / DUAL-THEME CDP PROOF</span><span class="reg" aria-hidden="true">+</span></div>
+            <h3>Light &amp; Dark mode in one command</h3>
+            <p>Run <code>uiproof prove --themes light,dark</code> using CDP <code>Emulation.setEmulatedMedia</code> to catch dark-mode text-on-dark WCAG 2.1 AA contrast failures automatically, with per-theme results and a Retina <code>theme-proof-sheet.png</code>.</p>
           </article>
           <article class="bento-cell">
-            <div class="cell-num"><span>02 / DEEP A11Y &amp; FONT PROBES</span><span class="reg" aria-hidden="true">+</span></div>
-            <h3>WCAG 2.1 AA, Tab focus &amp; webfonts</h3>
-            <p>Alpha-composites real DOM backgrounds for <code>&lt;4.5:1</code> contrast, sends real <code>Tab</code> presses to catch missing <code>:focus-visible</code> and sticky-header occlusion, checks <code>document.fonts</code>, and supports <code>--mask</code> regions.</p>
+            <div class="cell-num"><span>02 / RESPONSIVE MATRIX</span><span class="reg" aria-hidden="true">+</span></div>
+            <h3>4-Viewport Proof Sheet in 1 session</h3>
+            <p>Run <code>uiproof matrix --widths 375,768,1280,1440</code> in one shared headless Chromium session to check horizontal overflow, <code>&lt;44×44px</code> touch targets, and WCAG AA contrast, compositing a labeled <code>matrix-proof-sheet.png</code>.</p>
           </article>
           <article class="bento-cell">
-            <div class="cell-num"><span>03 / GOLDEN BASELINES</span><span class="reg" aria-hidden="true">+</span></div>
-            <h3>Zero-SaaS local Percy alternative</h3>
-            <p>Manage local <code>.uiproof/baselines/&lt;name&gt;/</code> snapshots via <code>baseline save|compare|update</code> with SHA-256 manifest integrity, configurable <code>--threshold</code>, and <code>--mask</code> exclusion for zero-flake CI.</p>
+            <div class="cell-num"><span>03 / DECLARATIVE SUITES &amp; BASELINES</span><span class="reg" aria-hidden="true">+</span></div>
+            <h3>Multi-route DSL &amp; local Percy alternative</h3>
+            <p>Run <code>uiproof suite</code> with auth injection &amp; checkpoints, and manage local <code>.uiproof/baselines/</code> SHA-256 snapshots via <code>baseline save|compare|update</code> with <code>--threshold</code> and dynamic <code>--mask</code>.</p>
           </article>
           <article class="bento-cell">
             <div class="cell-num"><span>04 / 3-MODE PROOF STUDIO</span><span class="reg" aria-hidden="true">+</span></div>
@@ -462,12 +481,12 @@
           <article class="bento-cell">
             <div class="cell-num"><span>05 / POST-PIXELLEAK CI ACTION</span><span class="reg" aria-hidden="true">+</span></div>
             <h3>Safe PR Markdown + Reusable Action</h3>
-            <p>Emit text-only <code>PR_PROOF.md</code> delta tables with <code>uiproof pr-markdown</code> and ship <code>uses: xixihhhh/uiproof@v0.2.0</code> to upload redacted proofs solely as private workflow artifacts.</p>
+            <p>Emit text-only <code>PR_PROOF.md</code> delta &amp; matrix tables with <code>uiproof pr-markdown</code> and ship <code>uses: xixihhhh/uiproof@v0.3.0</code> to upload redacted proofs solely as private workflow artifacts.</p>
           </article>
           <article class="bento-cell">
-            <div class="cell-num"><span>06 / 7-TOOL STDIO MCP</span><span class="reg" aria-hidden="true">+</span></div>
+            <div class="cell-num"><span>06 / 8-TOOL STDIO MCP</span><span class="reg" aria-hidden="true">+</span></div>
             <h3>Native Coding Agent integration</h3>
-            <p>Exposes <code>uiproof_check</code>, <code>uiproof_diff</code>, <code>uiproof_probe_interaction</code>, <code>uiproof_stress_test</code>, <code>uiproof_audit_a11y</code>, <code>uiproof_baseline_compare</code>, and <code>uiproof_run_suite</code> over stdio JSON-RPC.</p>
+            <p>Exposes <code>uiproof_check</code>, <code>uiproof_matrix</code>, <code>uiproof_diff</code>, <code>uiproof_probe_interaction</code>, <code>uiproof_stress_test</code>, <code>uiproof_audit_a11y</code>, <code>uiproof_baseline_compare</code>, and <code>uiproof_run_suite</code> over stdio JSON-RPC.</p>
           </article>
         </div>
       </div>
@@ -482,8 +501,8 @@
         <div class="setup-box">
           <div class="setup-tabs">
             <div class="tab-list" role="tablist">
-              <button class="tab-btn active" data-setup="mcp" type="button">7-Tool MCP Server</button>
-              <button class="tab-btn" data-setup="cli" type="button">Suite &amp; Baselines CLI</button>
+              <button class="tab-btn active" data-setup="mcp" type="button">8-Tool MCP Server</button>
+              <button class="tab-btn" data-setup="cli" type="button">Homebrew &amp; Matrix CLI</button>
               <button class="tab-btn" data-setup="ci" type="button">Reusable GitHub Action</button>
             </div>
             <button class="setup-copy" id="setup-copy-btn" type="button">Copy Snippet</button>
@@ -497,7 +516,7 @@
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
         "uiproof",
         "mcp"
       ]
@@ -507,15 +526,17 @@
           </div>
 
           <div class="setup-panel" data-setup-panel="cli">
-<pre># 1. Run multi-route declarative suite (auth + checkpoints + WCAG + Tab focus)
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof suite uiproof.config.json --out .uiproof --format agent
+<pre># Install globally via Homebrew
+brew install xixihhhh/tap/uiproof
 
-# 2. Save &amp; compare local SHA-256 Golden Baselines with dynamic region masking
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof baseline save main http://localhost:3000 --mask ".live-clock,.avatar"
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof baseline compare main http://localhost:3000 --threshold 0.5 --out .uiproof
+# 1. Dual-theme Light/Dark CDP proof (catches dark-mode text-on-dark contrast failures!)
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof prove http://localhost:3000 --themes light,dark --out .uiproof --format agent
+
+# 2. 4-Viewport Responsive Breakpoint Matrix (375,768,1280,1440) + Proof Sheet PNG in 1 session
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --out .uiproof --format agent
 
 # 3. Emit Post-PixelLeak safe PR_PROOF.md summary tables
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof pr-markdown --input .uiproof/diff-report.json --out PR_PROOF.md</pre>
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out PR_PROOF.md</pre>
           </div>
 
           <div class="setup-panel" data-setup-panel="ci">
@@ -526,13 +547,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: xixihhhh/uiproof@v0.2.0
+      - uses: xixihhhh/uiproof@v0.3.0
         with:
-          mode: diff
-          before: examples/demo-app/before-broken.html
-          after: examples/demo-app/after-fixed.html
-          steps: "click:#open-upgrade-modal"
-          mask: ".live-clock"
+          mode: matrix
+          target: http://localhost:3000
+          widths: "375,768,1280,1440"
+          themes: "light,dark"
           out-dir: .uiproof
           artifact-name: uiproof-proof-artifacts</pre>
           </div>
@@ -544,20 +564,34 @@ jobs:
       <div class="wrap">
         <div class="section-kicker">Comparison / Proof Gate Matrix</div>
         <div class="section-head">
-          <h2>How uiproof v0.2.0 compares.</h2>
+          <h2>How uiproof v0.3.0 compares.</h2>
         </div>
         <div class="matrix-wrap">
           <table>
             <thead>
               <tr>
                 <th>Capability</th>
-                <th class="col-uiproof">uiproof v0.2.0</th>
+                <th class="col-uiproof">uiproof v0.3.0</th>
                 <th>renderlint</th>
                 <th>proofshot</th>
                 <th>Percy / Chromatic</th>
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td>Dual-theme Light/Dark CDP proof (<code>--themes light,dark</code>) &amp; dark contrast</td>
+                <td class="col-uiproof c-yes">✓ Built-in</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">Manual stories</td>
+              </tr>
+              <tr>
+                <td>4-Viewport Responsive Matrix (<code>375/768/1280/1440</code>) + Proof Sheet PNG</td>
+                <td class="col-uiproof c-yes">✓ 1 session</td>
+                <td class="c-no">—</td>
+                <td class="c-no">—</td>
+                <td class="c-no">Paid cloud</td>
+              </tr>
               <tr>
                 <td>Multi-route suites, auth injection &amp; full interaction DSL</td>
                 <td class="col-uiproof c-yes">✓ Built-in</td>
@@ -573,7 +607,7 @@ jobs:
                 <td class="c-no">—</td>
               </tr>
               <tr>
-                <td>WCAG 2.1 AA alpha-composited contrast + real Tab sticky occlusion</td>
+                <td>WCAG 2.1 AA alpha-composited contrast + real Tab sticky occlusion + <code>&lt;44px</code> touch</td>
                 <td class="col-uiproof c-yes">✓ Built-in</td>
                 <td class="c-no">—</td>
                 <td class="c-no">—</td>
@@ -594,7 +628,7 @@ jobs:
                 <td class="c-no">Cloud upload</td>
               </tr>
               <tr>
-                <td>3-Mode Offline Proof Studio + 7-tool stdio MCP Server</td>
+                <td>3-Mode Offline Proof Studio + 8-tool stdio MCP Server</td>
                 <td class="col-uiproof c-yes">✓ uiproof mcp</td>
                 <td class="c-no">—</td>
                 <td class="c-no">—</td>
@@ -608,7 +642,7 @@ jobs:
   </main>
 
   <footer class="wrap">
-    <span>MIT LICENSE · UIPROOF v0.2.0 · BY @XIXIHHHH</span>
+    <span>MIT LICENSE · UIPROOF v0.3.0 · BY @XIXIHHHH</span>
     <div class="foot-links">
       <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
       <a href="assets/demo-report.html">3-Mode Proof Studio</a>
@@ -619,14 +653,19 @@ jobs:
 
 <script>
   const themeBtn = document.getElementById("site-theme-toggle");
+  const getEffectiveDark = () => {
+    const attr = document.documentElement.getAttribute("data-theme");
+    if (attr === "dark") return true;
+    if (attr === "light") return false;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  };
   const syncTheme = () => {
-    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-    if (themeBtn) themeBtn.textContent = isDark ? "Light" : "Dark";
+    if (themeBtn) themeBtn.textContent = getEffectiveDark() ? "Light" : "Dark";
   };
   syncTheme();
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      const next = getEffectiveDark() ? "light" : "dark";
       document.documentElement.setAttribute("data-theme", next);
       try { localStorage.setItem("uiproof-site-theme", next); } catch (_) {}
       syncTheme();

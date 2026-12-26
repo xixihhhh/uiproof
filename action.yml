@@ -8,7 +8,7 @@ branding:
 
 inputs:
   mode:
-    description: "Execution mode: check | diff | suite | baseline-compare"
+    description: "Execution mode: check | diff | matrix | suite | baseline-compare"
     required: false
     default: "check"
   target:
@@ -39,8 +39,12 @@ inputs:
     description: "Comma-separated viewports (e.g. desktop,mobile)"
     required: false
     default: ""
+  widths:
+    description: "Comma-separated widths for matrix mode (default: 375,768,1280,1440)"
+    required: false
+    default: "375,768,1280,1440"
   themes:
-    description: "Comma-separated color schemes (light, dark, or light,dark)"
+    description: "Comma-separated color schemes via CDP (light, dark, or light,dark)"
     required: false
     default: ""
   steps:
@@ -111,6 +115,7 @@ runs:
         INPUT_BASELINE_NAME: ${{ inputs.baseline-name }}
         INPUT_THRESHOLD: ${{ inputs.threshold }}
         INPUT_VIEWPORTS: ${{ inputs.viewports }}
+        INPUT_WIDTHS: ${{ inputs.widths }}
         INPUT_THEMES: ${{ inputs.themes }}
         INPUT_STEPS: ${{ inputs.steps }}
         INPUT_MASK: ${{ inputs.mask }}
@@ -139,6 +144,16 @@ runs:
             GATE_EXIT=$?
             REPORT_JSON="${INPUT_OUT_DIR}/diff-report.json"
             ;;
+          matrix)
+            MATRIX_ARGS=(--widths "${INPUT_WIDTHS:-375,768,1280,1440}")
+            if [ -n "${INPUT_CONFIG}" ]; then MATRIX_ARGS+=(--config "${INPUT_CONFIG}"); fi
+            if [ -n "${INPUT_THEMES}" ]; then MATRIX_ARGS+=(--themes "${INPUT_THEMES}"); fi
+            if [ -n "${INPUT_STEPS}" ]; then MATRIX_ARGS+=(--steps "${INPUT_STEPS}"); fi
+            if [ -n "${INPUT_MASK}" ]; then MATRIX_ARGS+=(--mask "${INPUT_MASK}"); fi
+            node "${UIPROOF_BIN}" matrix "${INPUT_TARGET}" "${MATRIX_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
+            GATE_EXIT=$?
+            REPORT_JSON="${INPUT_OUT_DIR}/matrix-report.json"
+            ;;
           suite)
             SUITE_ARGS=()
             if [ -n "${INPUT_CONFIG}" ]; then SUITE_ARGS+=(--config "${INPUT_CONFIG}"); fi
@@ -156,7 +171,7 @@ runs:
             REPORT_JSON="${INPUT_OUT_DIR}/baseline-report.json"
             ;;
           *)
-            echo "::error::Unsupported uiproof mode '${INPUT_MODE}'. Use check, diff, suite, or baseline-compare."
+            echo "::error::Unsupported uiproof mode '${INPUT_MODE}'. Use check, diff, matrix, suite, or baseline-compare."
             exit 2
             ;;
         esac

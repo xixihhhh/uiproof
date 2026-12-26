@@ -5,16 +5,23 @@ import type {
   CheckIssue,
   CheckReport,
   DiffReport,
+  MatrixReport,
   SuiteReport,
 } from "../types.js";
 import {
   formatBaselineCompareForAgent,
   formatCheckForAgent,
   formatDiffForAgent,
+  formatMatrixForAgent,
   formatSuiteForAgent,
 } from "./agent-formatter.js";
 
-export type AnyProofReport = DiffReport | CheckReport | SuiteReport | BaselineCompareReport;
+export type AnyProofReport =
+  | DiffReport
+  | CheckReport
+  | SuiteReport
+  | BaselineCompareReport
+  | MatrixReport;
 
 export interface PrMarkdownOptions {
   title?: string;
@@ -31,6 +38,10 @@ function isBaselineCompareReport(r: AnyProofReport): r is BaselineCompareReport 
 
 function isSuiteReport(r: AnyProofReport): r is SuiteReport {
   return "routes" in r && "routeCount" in r;
+}
+
+function isMatrixReport(r: AnyProofReport): r is MatrixReport {
+  return "breakpoints" in r && "widths" in r && "touchTargetMinPx" in r;
 }
 
 function countByKind(issues: CheckIssue[], kind: CheckIssue["kind"]): number {
@@ -204,11 +215,66 @@ export function generatePrMarkdown(
       "",
       "</details>"
     );
+  } else if (isMatrixReport(report)) {
+    lines.push(
+      "### Responsive Breakpoint Matrix",
+      "",
+      "| Breakpoint | Category | Theme | Scroll / Inner Width | Overflow | Touch Targets | WCAG AA | Status |",
+      "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |"
+    );
+    for (const bp of report.breakpoints) {
+      const ovCell = bp.hasHorizontalOverflow ? `❌ +${bp.horizontalOverflowPx}px` : "✅ 0px";
+      const touchCell = !bp.touchTargetChecked
+        ? "—"
+        : bp.smallTouchTargetCount === 0
+          ? `✅ >=${bp.touchTargetMinPx}px`
+          : `⚠️ ${bp.smallTouchTargetCount} <${bp.touchTargetMinPx}px`;
+      const wcagCell =
+        bp.wcagContrastErrors === 0
+          ? "✅"
+          : bp.darkModeContrastFailures > 0
+            ? `❌ ${bp.wcagContrastErrors} (dark)`
+            : `❌ ${bp.wcagContrastErrors}`;
+      lines.push(
+        `| \`${escapeCell(bp.label)}\` (${bp.viewport.width}×${bp.viewport.height}) | ${bp.category} | \`${bp.theme}\` | \`${bp.scrollWidth} / ${bp.innerWidth}\` | ${ovCell} | ${touchCell} | ${wcagCell} | ${bp.passed ? "✅ PASS" : "❌ FAIL"} |`
+      );
+    }
+    lines.push(
+      "",
+      `Totals: **${report.breakpoints.filter((b) => b.passed).length}/${report.breakpoints.length}** breakpoints passed · **${report.overflowBreakpointCount}** overflow(s) · **${report.smallTouchTargetCount}** touch targets <${report.touchTargetMinPx}px · **${report.wcagContrastErrorCount}** WCAG AA (${report.darkModeContrastFailureCount} dark-mode) · **${report.privacySummary.totalRedacted}** PII redacted.`,
+      "",
+      "<details>",
+      "<summary>Low-Token Agent Repair Payload (&lt;400 tokens)</summary>",
+      "",
+      "```text",
+      formatMatrixForAgent(report, 380),
+      "```",
+      "",
+      "</details>"
+    );
   } else {
     const allIssues = report.captures.flatMap((c) => c.issues);
     const wcagErrs = countByKind(allIssues, "wcag-contrast");
     const focusErrs = countByKind(allIssues, "keyboard-focus");
     const fontErrs = countByKind(allIssues, "font-load");
+    const darkContrastErrs = report.darkModeContrastFailureCount ?? 0;
+
+    if (report.themeResults && report.themeResults.length > 1) {
+      lines.push(
+        "### Dual-Theme Summary (`prefers-color-scheme`)",
+        "",
+        "| Theme | Captures | Errors | Warnings | WCAG AA Contrast | Status |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: |"
+      );
+      for (const tr of report.themeResults) {
+        lines.push(
+          `| \`${tr.theme}\` | ${tr.captureCount} | **${tr.errorCount}** | ${tr.warningCount} | ${
+            tr.wcagContrastErrors === 0 ? "✅" : `❌ ${tr.wcagContrastErrors}`
+          } | ${tr.passed ? "✅ PASS" : "❌ FAIL"} |`
+        );
+      }
+      lines.push("");
+    }
 
     lines.push(
       "### Verification Summary",
@@ -228,7 +294,7 @@ export function generatePrMarkdown(
     }
     lines.push(
       "",
-      `Totals: **${report.errorCount}** errors · **${wcagErrs}** WCAG AA · **${focusErrs}** keyboard-focus · **${fontErrs}** webfont · **${report.privacySummary.totalRedacted}** PII redacted before capture.`,
+      `Totals: **${report.errorCount}** errors · **${wcagErrs}** WCAG AA${darkContrastErrs > 0 ? ` (**${darkContrastErrs}** dark-mode)` : ""} · **${focusErrs}** keyboard-focus · **${fontErrs}** webfont · **${report.privacySummary.totalRedacted}** PII redacted before capture.`,
       "",
       "<details>",
       "<summary>Low-Token Agent Repair Payload (&lt;400 tokens)</summary>",

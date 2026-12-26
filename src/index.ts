@@ -1,4 +1,10 @@
-export { UIPROOF_VERSION, DEFAULT_VIEWPORTS, NAMED_VIEWPORTS } from "./config.js";
+export {
+  UIPROOF_VERSION,
+  DEFAULT_VIEWPORTS,
+  NAMED_VIEWPORTS,
+  DEFAULT_MATRIX_WIDTHS,
+  DEFAULT_TOUCH_TARGET_MIN_PX,
+} from "./config.js";
 export {
   loadConfigFile,
   resolveConfigFilePath,
@@ -7,6 +13,10 @@ export {
   parseStepsOption,
   parseThemesOption,
   parseViewportsOption,
+  parseWidthsOption,
+  viewportForWidth,
+  defaultHeightForWidth,
+  categorizeBreakpointWidth,
   parseMaskOption,
   formatStepLabel,
 } from "./config.js";
@@ -43,7 +53,14 @@ export {
 export { applyPrivacyShield, restorePrivacyShield } from "./privacy/shield.js";
 export { WORST_CASE_STRINGS, runStressProbe } from "./stress/stress-probe.js";
 export { comparePngBuffers } from "./visual/pixel-diff.js";
-export { buildProofStripHtml, renderProofStripPng } from "./visual/compositor.js";
+export {
+  buildProofStripHtml,
+  renderProofStripPng,
+  buildDualThemeProofHtml,
+  renderDualThemeProofPng,
+  buildResponsiveMatrixHtml,
+  renderResponsiveMatrixPng,
+} from "./visual/compositor.js";
 export { buildInteractiveHtmlReport, writeInteractiveHtmlReport } from "./visual/html-report.js";
 export {
   estimateTokens,
@@ -51,6 +68,7 @@ export {
   formatDiffForAgent,
   formatSuiteForAgent,
   formatBaselineCompareForAgent,
+  formatMatrixForAgent,
 } from "./format/agent-formatter.js";
 export {
   formatCheckForConsole,
@@ -59,16 +77,20 @@ export {
   formatBaselineManifestForConsole,
   formatBaselineUpdateForConsole,
   formatBaselineCompareForConsole,
+  formatMatrixForConsole,
 } from "./format/console-formatter.js";
 export { renderPrGuide } from "./format/pr-guide.js";
 export { generatePrMarkdown, writePrMarkdown } from "./format/pr-markdown.js";
+export { applyCdpColorScheme, setCdpColorScheme } from "./runner/context.js";
 export {
   runCheck,
   runCheckWithBrowser,
   runCaptureWithBrowser,
   runCapturesForScenario,
+  summarizeByTheme,
 } from "./runner/check-runner.js";
 export { runDiff } from "./runner/diff-runner.js";
+export { runMatrix, runMatrixWithBrowser } from "./runner/matrix-runner.js";
 export { runSuite, runSuiteWithBrowser } from "./runner/suite-runner.js";
 export {
   saveBaseline,

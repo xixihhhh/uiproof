@@ -1,23 +1,31 @@
 # uiproof
 
-> Local-first interactive visual verification, WCAG 2.1 AA contrast & real keyboard Tab focus probing, local SHA-256 golden baselines, 3-mode offline Proof Studio, and Post-PixelLeak PR proof gate for Coding Agents (Claude Code, Codex, Cursor).
+> Local-first interactive visual verification, dual-theme Light/Dark CDP proof (`--themes light,dark`), 4-viewport responsive breakpoint matrix (`375,768,1280,1440`), WCAG 2.1 AA contrast & real keyboard Tab focus probing, local SHA-256 golden baselines, 3-mode offline Proof Studio, and Post-PixelLeak PR proof gate for Coding Agents (Claude Code, Codex, Cursor).
 
 - Website: https://xixihhhh.github.io/uiproof/
 - Live 3-Mode Offline Proof Studio Demo: https://xixihhhh.github.io/uiproof/assets/demo-report.html
 - Repository: https://github.com/xixihhhh/uiproof
 - Releases: https://github.com/xixihhhh/uiproof/releases/latest
+- Homebrew: `brew install xixihhhh/tap/uiproof`
 - License: MIT
 - Runtime: Node.js >= 20 (reuses local Chrome / Edge / Chromium automatically)
 
 ## Quick Start
 
 ```bash
-# Run directly from the v0.2.0 GitHub Release tarball
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz \
-  uiproof check http://localhost:3000 --steps "click:#open-upgrade-modal" --format agent
+# Install via Homebrew
+brew install xixihhhh/tap/uiproof
+
+# Or run directly from the v0.3.0 GitHub Release tarball (zero install)
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+  uiproof prove http://localhost:3000 --themes light,dark --out .uiproof --format agent
+
+# Capture 4-Viewport Responsive Breakpoint Matrix (375,768,1280,1440) + Proof Sheet PNG in ONE Chromium session
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+  uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --out .uiproof --format agent
 
 # Compare before vs after and generate proof-strip.png + offline 3-mode Proof Studio HTML
-uiproof diff before.html after.html --steps "click:#open-upgrade-modal" --out .uiproof
+uiproof diff before.html after.html --steps "click:#open-modal" --out .uiproof
 
 # Run multi-route declarative suite & golden baselines
 uiproof suite uiproof.config.json --out .uiproof/suite
@@ -25,14 +33,16 @@ uiproof baseline save billing http://localhost:3000 --steps "click:#open-upgrade
 uiproof baseline compare billing http://localhost:3000 --steps "click:#open-upgrade-modal" --threshold 0.5
 ```
 
-## Core Capabilities (v0.2.0)
+## Core Capabilities (v0.3.0)
 
-- **12 Deterministic Chromium Probes**: Horizontal overflow (Desktop 1440×900 & Mobile 390×844), modal centering (`dx/dy`) & Tailwind/Framer `transform` collisions, `overflow: hidden` clipping, `elementsFromPoint` z-index/pointer occlusion, WCAG 2.1 AA alpha-composited color contrast, real keyboard `Tab` focus & sticky-header occlusion (WCAG 2.4.11), `@font-face` load failures, CLS (`layout-shift`), broken media/console/network errors, mobile touch targets, worst-case stress injection (`--stress`), and dynamic `--mask` regions.
+- **Dual-Theme Light/Dark Proof (`uiproof prove --themes light,dark`)**: Emulates `prefers-color-scheme` directly via CDP `Emulation.setEmulatedMedia`, catching dark-mode text-on-dark WCAG 2.1 AA contrast failures automatically, returning structured per-theme results (`themeResults`, `darkModeContrastFailureCount`), and rendering a side-by-side Retina `theme-proof-sheet.png`.
+- **Responsive Breakpoint Matrix (`uiproof matrix --widths 375,768,1280,1440`)**: Captures all specified breakpoints in ONE headless Chromium session, checking `scrollWidth > innerWidth` horizontal overflow, `<44×44px` touch target sizes on mobile/tablet widths, and WCAG AA contrast/layout probes, compositing a labeled 4-Viewport Responsive Proof Sheet PNG (`matrix-proof-sheet.png`).
+- **12 Deterministic Chromium Probes**: Horizontal overflow, modal centering (`dx/dy`) & Tailwind/Framer `transform` collisions, `overflow: hidden` clipping, `elementsFromPoint` z-index/pointer occlusion, WCAG 2.1 AA alpha-composited color contrast (light & dark), real keyboard `Tab` focus & sticky-header occlusion (WCAG 2.4.11), `@font-face` load failures, CLS (`layout-shift`), broken media/console/network errors, `<44×44px` touch targets, worst-case stress injection (`--stress`), and dynamic `--mask` regions.
 - **Multi-Route Declarative Suite Engine (`uiproof suite`)**: Auth injection (`cookies`, `headers`, `localStorage`, `storageState`) + full interaction DSL (`click`, `fill`, `select`, `hover`, `press`, `scroll`, named `checkpoint`).
 - **Local SHA-256 Golden Baselines (`uiproof baseline`)**: Zero-SaaS local visual regression snapshots under `.uiproof/baselines/`.
 - **Post-PixelLeak Privacy Shield (ON by default)**: Auto-redacts emails, API tokens, JWTs, credit cards, and phone numbers in-DOM before capture; never uploads screenshots to public hosts.
 - **3-Mode Offline Proof Studio (`report.html`)**: Swipe Slider, Onion-Skin Blend, Side-by-Side, Pixel Diff, Light/Dark toggle, clickable finding bounding boxes, and `<400`-token Agent Fix Prompt.
-- **7-Tool Native Stdio MCP Server (`uiproof mcp`) & Reusable GitHub Action (`uses: xixihhhh/uiproof@v0.2.0`)**.
+- **8-Tool Native Stdio MCP Server (`uiproof mcp`) & Reusable GitHub Action (`uses: xixihhhh/uiproof@v0.3.0`)**: Includes `uiproof_matrix`, `uiproof_check`, `uiproof_diff`, `uiproof_probe_interaction`, `uiproof_stress_test`, `uiproof_audit_a11y`, `uiproof_baseline_compare`, and `uiproof_run_suite`.
 
 ## Key Links
 
