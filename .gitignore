@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.uiproof/
+uiproof-out/
+*.tgz
+.DS_Store
+coverage/
+*.log

@@ -1,0 +1,14 @@
+{
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900, "isMobile": false },
+    { "name": "mobile", "width": 390, "height": 844, "isMobile": true }
+  ],
+  "themes": ["light"],
+  "steps": [
+    { "type": "click", "selector": "#open-upgrade-modal", "waitAfterMs": 200, "label": "click #open-upgrade-modal" }
+  ],
+  "privacy": true,
+  "maskCurrency": false,
+  "clsThreshold": 0.1,
+  "centerTolerancePx": 16
+}

@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify, Pack & Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright-core install --with-deps chromium
+
+      - name: Typecheck, Build & Test
+        run: |
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Pack npm tarball
+        id: pack
+        run: |
+          TARBALL=$(npm pack --silent)
+          echo "tarball=${TARBALL}" >> "$GITHUB_OUTPUT"
+          sha256sum "${TARBALL}" > "${TARBALL}.sha256"
+          ls -lh "${TARBALL}" "${TARBALL}.sha256"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "${TARBALL}" \
+            "${TARBALL}.sha256" \
+            docs/assets/proof-strip.png \
+            docs/assets/demo-report.html \
+            --title "uiproof ${GITHUB_REF_NAME}" \
+            --generate-notes

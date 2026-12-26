@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Acme Cloud · Workspace Billing (After Fix)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+    line-height: 1.5;
+  }
+  .topbar {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .brand-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+  }
+  .user-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #475569;
+  }
+  .main {
+    max-width: 1120px;
+    margin: 28px auto;
+    padding: 0 24px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .page-head h1 {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .page-head p {
+    font-size: 14px;
+    color: #64748b;
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: #2563eb;
+    color: #ffffff;
+  }
+  .btn-secondary {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 18px;
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .card h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: #0f172a;
+  }
+  /* FIX #2: Decorative overlay gets pointer-events: none so buttons remain clickable */
+  .actions-card {
+    position: relative;
+  }
+  .promo-hitbox-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(120deg, rgba(37, 99, 235, 0.04), rgba(99, 102, 241, 0.06));
+    border-radius: 14px;
+  }
+  .kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13.5px;
+  }
+  .kv-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    min-width: 0;
+  }
+  .kv-label { color: #64748b; font-weight: 500; }
+  .kv-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+
+  /* FIX #3: Responsive grid eliminates 390px mobile horizontal overflow */
+  #usage-metrics-card {
+    width: 100%;
+    min-width: 0;
+  }
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .metric-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+    min-width: 0;
+  }
+  .metric-label { font-size: 12px; color: #64748b; }
+  .metric-num { font-size: 22px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+
+  /* FIX #1: Flex viewport wrapper centers modal at ±0px with zero transform conflicts */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.36);
+    z-index: 40;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+  #upgrade-modal {
+    width: 100%;
+    max-width: 460px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  }
+  #upgrade-modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+  #upgrade-modal p { font-size: 13.5px; color: #475569; margin-bottom: 16px; }
+  .plan-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: #1e3a8a;
+  }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  @media (max-width: 768px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .metrics-strip { grid-template-columns: 1fr; }
+    .topbar { padding: 12px 16px; }
+    .main { padding: 0 16px 40px; }
+    .user-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot">A</span>
+      <span>Acme Cloud Console</span>
+    </div>
+    <div class="user-pill">
+      <span>Owner: elena.vance@acme-corp.internal</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="page-head">
+      <div>
+        <h1>Workspace Billing &amp; API Access</h1>
+        <p>Manage enterprise plan limits, invoice exports, and production credentials.</p>
+      </div>
+      <div class="btn-row">
+        <button id="open-upgrade-modal" class="btn btn-primary" type="button">Upgrade Plan</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <section class="card actions-card">
+        <div class="promo-hitbox-overlay" aria-hidden="true"></div>
+        <h2>Invoices &amp; Quick Actions</h2>
+        <p style="font-size:13.5px; color:#64748b; margin-bottom:16px;">
+          Download audited monthly CSV statements for finance reconciliation.
+        </p>
+        <div class="btn-row">
+          <button id="export-invoices-btn" class="btn btn-secondary" type="button">Export Invoices CSV</button>
+          <button id="manage-tax-btn" class="btn btn-secondary" type="button">Tax Profile</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Production Credentials &amp; Alerts</h2>
+        <div class="kv-list">
+          <div class="kv-row">
+            <span class="kv-label">Billing Email</span>
+            <span class="kv-val">billing-ops@acme-corp.internal</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-label">Live Secret Key</span>
+            <span class="kv-val">sk-live-9f8a7b6c5d4e3f2a1b0c9d8e</span>
+          </div>
+          <div class="kv-row">
+            <span class="kv-label">On-Call Phone</span>
+            <span class="kv-val">+1 (415) 555-0194</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section id="usage-metrics-card" class="card">
+      <h2>Current Cycle Usage</h2>
+      <div class="metrics-strip">
+        <div class="metric-box">
+          <div class="metric-label">API Requests</div>
+          <div class="metric-num">2.48M</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Active Seats</div>
+          <div class="metric-num">42 / 50</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Monthly Spend</div>
+          <div class="metric-num">$1,490.00</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-backdrop" class="modal-backdrop" data-uiproof-backdrop="true">
+    <div id="upgrade-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title">Upgrade to Acme Enterprise</h3>
+      <p>Unlock SOC2 audit logs, SSO/SAML enforcement, and unlimited team seats.</p>
+      <div class="plan-box">
+        <strong>Enterprise Annual</strong> · 99.99% SLA · Priority support · Dedicated VPC peering
+      </div>
+      <div class="modal-actions">
+        <button id="cancel-modal-btn" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="confirm-upgrade-btn" class="btn btn-primary" type="button">Confirm Upgrade</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const openBtn = document.getElementById('open-upgrade-modal');
+    const backdrop = document.getElementById('modal-backdrop');
+    const cancelBtn = document.getElementById('cancel-modal-btn');
+
+    openBtn.addEventListener('click', () => {
+      backdrop.classList.add('open');
+    });
+    cancelBtn.addEventListener('click', () => {
+      backdrop.classList.remove('open');
+    });
+  </script>
+</body>
+</html>

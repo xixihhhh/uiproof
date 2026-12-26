@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/xixihhhh/uiproof/discussions
+    about: Ask questions, share PR proof strips, or discuss agent workflows
+  - name: Security Advisories
+    url: https://github.com/xixihhhh/uiproof/security/advisories/new
+    about: Privately report a Privacy Shield bypass or security vulnerability

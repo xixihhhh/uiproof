@@ -1,0 +1,25 @@
+{
+  "name": "uiproof",
+  "version": "0.1.0",
+  "description": "Local-first interactive visual verification & Post-PixelLeak PR proof gate for Coding Agents (CLI + stdio MCP server + Skill).",
+  "author": {
+    "name": "xixihhhh",
+    "url": "https://github.com/xixihhhh"
+  },
+  "homepage": "https://github.com/xixihhhh/uiproof",
+  "repository": "https://github.com/xixihhhh/uiproof",
+  "license": "MIT",
+  "skills": "./skills/uiproof",
+  "mcpServers": {
+    "uiproof": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "--package",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.1.0/uiproof-0.1.0.tgz",
+        "uiproof",
+        "mcp"
+      ]
+    }
+  }
+}

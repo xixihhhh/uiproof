@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>uiproof — Local-First Interactive Visual Proof &amp; Post-PixelLeak PR Gate for Coding Agents</title>
+<meta name="description" content="Stop letting Coding Agents lie that 'the modal is centered' — or leak internal screenshots to public repos. Local-first interactive browser verification, automatic PII redaction, <400-token repair output, and Retina Before/After/Diff PR proof strips." />
+<meta property="og:title" content="uiproof — Stop Letting Coding Agents Lie About UI" />
+<meta property="og:description" content="Local-first interactive visual verification &amp; Post-PixelLeak PR proof gate for Claude Code, Codex &amp; Cursor." />
+<meta property="og:image" content="https://xixihhhh.github.io/uiproof/assets/social-preview.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg: #060a13;
+    --surface: #0d1424;
+    --surface-2: #131d33;
+    --border: rgba(148, 163, 184, 0.2);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --pass: #10b981;
+    --fail: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 18% 0%, #172554 0%, var(--bg) 42%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #fff; }
+  .mark {
+    width: 32px; height: 32px; border-radius: 9px;
+    background: linear-gradient(135deg, #2563eb, #10b981);
+    display: grid; place-items: center; font-weight: 900; font-size: 15px; color: #fff;
+  }
+  .nav-links { display: flex; gap: 16px; align-items: center; font-size: 14px; font-weight: 600; flex-wrap: wrap; }
+  .nav-links a { color: #cbd5e1; display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px; }
+  .nav-links a:hover { color: #fff; text-decoration: none; }
+  .hero { padding: 64px 0 40px; text-align: center; }
+  .pills { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 22px; }
+  .pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700;
+    padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  }
+  .pill-shield { background: rgba(14, 165, 233, 0.14); border-color: rgba(56, 189, 248, 0.4); color: #bae6fd; }
+  .pill-mit { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7; }
+  h1 {
+    font-size: clamp(32px, 5vw, 54px); font-weight: 900; letter-spacing: -0.04em; line-height: 1.08;
+    max-width: 880px; margin: 0 auto 18px;
+  }
+  .sub {
+    font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 auto 28px;
+  }
+  .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 34px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px;
+    font-size: 14.5px; font-weight: 700; border: 1px solid transparent; transition: transform 0.15s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(135deg, #2563eb, #0284c7); color: #fff; }
+  .btn-emerald { background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+  .btn-ghost { background: var(--surface); border-color: var(--border); color: #e2e8f0; }
+  .cmd-bar {
+    display: inline-block; max-width: 100%; overflow-x: auto; text-align: left;
+    background: #020617; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 12px;
+    padding: 13px 20px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: #a7f3d0;
+  }
+  .proof-section { padding: 24px 0 56px; }
+  .proof-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    padding: 18px; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  }
+  .proof-meta {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 4px 8px 16px; font-size: 13px; color: var(--muted);
+  }
+  .proof-card img { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0 56px; }
+  .feat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+  }
+  .feat h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+  .feat p { font-size: 14px; color: var(--muted); }
+  .section-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin-bottom: 14px; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); margin-bottom: 56px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 13px 16px; text-align: left; border-bottom: 1px solid rgba(148, 163, 184, 0.14); }
+  th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #cbd5e1; }
+  .yes { color: #34d399; font-weight: 700; }
+  .no { color: #64748b; }
+  pre {
+    background: #020617; border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px; color: #e2e8f0; margin-bottom: 48px;
+  }
+  footer {
+    border-top: 1px solid rgba(148, 163, 184, 0.14); padding: 28px 0 48px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="./">
+        <span class="mark">ui</span>
+        <span>uiproof</span>
+      </a>
+      <div class="nav-links">
+        <a href="assets/demo-report.html">Live Interactive Report</a>
+        <a href="https://github.com/xixihhhh/uiproof#quick-start">Quick Start</a>
+        <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div class="pills">
+        <span class="pill pill-shield">🛡 Post-PixelLeak Privacy Shield ON by Default</span>
+        <span class="pill pill-mit">MIT License · CLI + Stdio MCP + Agent Skill</span>
+      </div>
+      <h1>Stop letting Coding Agents lie that “the modal is centered.”</h1>
+      <p class="sub">
+        Local-first interactive visual verification &amp; PR proof gate for Claude Code, Codex, and Cursor.
+        Catches off-center modals, 390px overflow, z-index occlusion, and redacts PII before a single pixel hits disk.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="assets/demo-report.html">Open Live Interactive Swipe Report →</a>
+        <a class="btn btn-emerald" href="https://github.com/xixihhhh/uiproof">View on GitHub ★</a>
+        <a class="btn btn-ghost" href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">中文文档</a>
+      </div>
+      <div class="cmd-bar">$ npx uiproof diff before.html after.html --steps "click:#open-upgrade-modal"</div>
+    </section>
+
+    <section class="proof-section">
+      <div class="proof-card">
+        <div class="proof-meta">
+          <span><strong>Real output</strong> generated by running <code>uiproof diff</code> on <code>examples/demo-app/</code> (Desktop 1440×900 + Mobile 390×844)</span>
+          <a href="assets/demo-report.html">Inspect full swipe comparison HTML ↗</a>
+        </div>
+        <img src="assets/proof-strip.png" alt="Real uiproof Before/After/Diff contact-sheet strip showing 3 caught UI bugs fixed and PII redacted" />
+      </div>
+    </section>
+
+    <h2 class="section-title">Why developers switch to uiproof</h2>
+    <div class="grid">
+      <div class="feat">
+        <h3>Interactive, not just static</h3>
+        <p>Clicks triggers, fills forms, hovers popovers, and verifies post-interaction dialogs for exact <code>dx/dy</code> centering offsets and Tailwind <code>translate</code> / Framer Motion <code>transform</code> collisions.</p>
+      </div>
+      <div class="feat">
+        <h3>Post-PixelLeak Privacy Shield</h3>
+        <p>Automatically masks emails, phone numbers, API keys (<code>sk-*</code>, <code>ghp_*</code>, <code>AKIA*</code>), JWTs, passwords, and <code>[data-private]</code> blocks in-DOM before capture. Zero cloud uploads.</p>
+      </div>
+      <div class="feat">
+        <h3>&lt;400-Token Repair Payloads</h3>
+        <p>Replaces 40,000-token screenshot prompts with exact selectors, pixel deltas, offending CSS snapshots, and fix hints so Claude Code / Codex fixes bugs in 1 turn.</p>
+      </div>
+      <div class="feat">
+        <h3>Zero Native Build Hazards</h3>
+        <p>Auto-detects installed Chrome/Edge/Chromium (no forced 300MB download) and uses pure-JS <code>pixelmatch</code> + offscreen Retina compositing — works identically on macOS, Linux, and Windows.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">How uiproof compares</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>uiproof</th>
+            <th>renderlint</th>
+            <th>proofshot</th>
+            <th>Percy / Chromatic</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Interactive clicks &amp; modal centering probe (<code>dx/dy</code>)</td><td class="yes">✓ Yes</td><td class="no">Static only</td><td class="no">Unmaintained</td><td class="no">Manual stories</td></tr>
+          <tr><td>Post-PixelLeak automatic PII &amp; secret redaction</td><td class="yes">✓ ON by default</td><td class="no">No</td><td class="no">No</td><td class="no">Cloud upload</td></tr>
+          <tr><td>100% local-first (zero third-party image uploads)</td><td class="yes">✓ Guaranteed</td><td class="yes">✓ Yes</td><td class="no">Uploads to GH</td><td class="no">SaaS cloud</td></tr>
+          <tr><td>&lt;400-token structured Coding Agent repair output</td><td class="yes">✓ Built-in</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+          <tr><td>Retina Before/After/Diff strip + offline swipe HTML</td><td class="yes">✓ Single command</td><td class="no">No</td><td class="no">Raw screenshots</td><td class="no">Hosted UI</td></tr>
+          <tr><td>Built-in stdio MCP Server (4 tools)</td><td class="yes">✓ <code>uiproof mcp</code></td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="section-title">Real &lt;400-token agent output</h2>
+    <pre>UIPROOF FAIL | errors=7 warnings=0 | target=examples/demo-app/before-broken.html
+PRIVACY: Redacted 4 emails, 2 API tokens, 2 phone numbers before capture
+- [ERROR][pointer-occlusion] desktop(1440x900),mobile(390x844) :: #export-invoices-btn [occludedBy=div.promo-hitbox-overlay] css={position:absolute; zIndex:25}
+  cause: #export-invoices-btn click occluded by div.promo-hitbox-overlay
+  fix: Add pointer-events: none to decorative overlay div.promo-hitbox-overlay, or raise z-index on #export-invoices-btn.
+- [ERROR][modal-centering] desktop(1440x900) :: #upgrade-modal [dx=230 dy=131 transformConflict=true] css={position:fixed; transform:matrix(1, 0, 0, 1, 0, 0); zIndex:50}
+  cause: Dialog #upgrade-modal off-center (dx:+230px, dy:+131px)
+  fix: Center #upgrade-modal with a flex/grid viewport wrapper (fixed inset-0 flex items-center justify-center).
+- [ERROR][horizontal-overflow] mobile(390x844) :: #usage-metrics-card [overflowPx=146] css={position:relative; width:520px}
+  cause: Horizontal overflow +146px at 390px viewport
+  fix: Replace fixed width/min-width on #usage-metrics-card with max-width: 100% / min-w-0.</pre>
+
+    <footer>
+      <span>MIT Licensed · Built by <a href="https://github.com/xixihhhh">@xixihhhh</a></span>
+      <span><a href="https://github.com/xixihhhh/uiproof">GitHub</a> · <a href="assets/demo-report.html">Interactive Demo Report</a> · <a href="https://github.com/xixihhhh/uiproof/blob/main/SECURITY.md">Security Policy</a></span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "name": "uiproof",
+  "owner": {
+    "name": "xixihhhh",
+    "url": "https://github.com/xixihhhh"
+  },
+  "plugins": [
+    {
+      "name": "uiproof",
+      "source": "./skills",
+      "description": "Local-first interactive visual verification & Post-PixelLeak PR proof gate for Coding Agents. Catches off-center modals (Tailwind translate / Framer Motion transform conflicts), 390px mobile horizontal overflow, z-index pointer occlusion, overflow-hidden clipping, CLS, and worst-case text breaks — with automatic PII redaction before capture, <400-token repair payloads, Retina proof-strip PNGs, offline interactive HTML reports, and a 4-tool stdio MCP server.",
+      "version": "0.1.0",
+      "author": {
+        "name": "xixihhhh"
+      },
+      "homepage": "https://github.com/xixihhhh/uiproof",
+      "license": "MIT",
+      "category": "devtools",
+      "tags": [
+        "visual-testing",
+        "playwright",
+        "coding-agents",
+        "claude-code",
+        "codex",
+        "cursor",
+        "mcp",
+        "ui-testing",
+        "privacy",
+        "pixel-diff"
+      ],
+      "strict": false,
+      "skills": ["./uiproof"],
+      "mcpServers": {
+        "uiproof": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "--package",
+            "https://github.com/xixihhhh/uiproof/releases/download/v0.1.0/uiproof-0.1.0.tgz",
+            "uiproof",
+            "mcp"
+          ]
+        }
+      }
+    }
+  ]
+}

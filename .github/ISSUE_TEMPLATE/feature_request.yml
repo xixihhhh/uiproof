@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new deterministic UI check, Privacy Shield pattern, or MCP capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What UI failure or workflow gap does this solve?
+      description: Explain what coding agents keep getting wrong that uiproof should verify.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed CLI / MCP Behavior
+      description: Share desired flags, output fields, or redaction rules.
+    validations:
+      required: false

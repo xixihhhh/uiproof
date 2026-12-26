@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report a false positive, missed geometric bug, Privacy Shield gap, or CLI/MCP issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Command, config, or minimal HTML snippet that reproduces the issue.
+      placeholder: |
+        npx uiproof check ./repro.html --steps "click:#open-modal" --format agent
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "macOS 15 / Node 22 / Chrome 135 / uiproof 0.1.0"
+    validations:
+      required: true
