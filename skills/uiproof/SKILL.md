@@ -20,7 +20,7 @@ Never claim *"the modal is centered"*, *"contrast looks readable"*, or *"respons
 ### 1. Fast Low-Token Check Loop (`<400 tokens`)
 
 ```bash
-npx uiproof check http://localhost:3000/settings \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof check http://localhost:3000/settings \
   --steps "click:#open-upgrade-modal" \
   --format agent
 ```
@@ -31,7 +31,7 @@ npx uiproof check http://localhost:3000/settings \
 ### 2. Multi-Route, Multi-Checkpoint Declarative Suite (`uiproof.config.json`)
 
 ```bash
-npx uiproof suite uiproof.config.json --out .uiproof --format agent
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof suite uiproof.config.json --out .uiproof --format agent
 ```
 
 Supports auth injection (`cookies`, `headers`, `localStorage`, `storageState`), viewports, themes, dynamic `--mask`, and full interaction DSL (`click`, `dblclick`, `fill`, `select`, `hover`, `press`, `scroll`, `waitForSelector`, `waitForTimeout`, named `checkpoint`).
@@ -39,9 +39,9 @@ Supports auth injection (`cookies`, `headers`, `localStorage`, `storageState`), 
 ### 3. Local Golden Baselines (`baseline save|compare|update`)
 
 ```bash
-npx uiproof baseline save main http://localhost:3000 --mask ".live-clock,.avatar"
-npx uiproof baseline compare main http://localhost:3000 --threshold 0.5 --out .uiproof
-npx uiproof baseline update main http://localhost:3000
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof baseline save main http://localhost:3000 --mask ".live-clock,.avatar"
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof baseline compare main http://localhost:3000 --threshold 0.5 --out .uiproof
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof baseline update main http://localhost:3000
 ```
 
 Stores redacted PNGs + SHA-256 `manifest.json` under `.uiproof/baselines/<name>/` — a zero-SaaS local Percy/Chromatic replacement.
@@ -49,12 +49,12 @@ Stores redacted PNGs + SHA-256 `manifest.json` under `.uiproof/baselines/<name>/
 ### 4. Generate Post-PixelLeak PR Proof Strip, 3-Mode Studio & `PR_PROOF.md`
 
 ```bash
-npx uiproof diff http://localhost:3000/before http://localhost:3000/after \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof diff http://localhost:3000/before http://localhost:3000/after \
   --steps "click:#open-upgrade-modal" \
   --mask ".live-clock" \
   --out .uiproof
 
-npx uiproof pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR_PROOF.md
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR_PROOF.md
 ```
 
 Outputs:
@@ -76,4 +76,4 @@ When connected as an MCP server, prefer calling:
 ## Hard Security Rules (Post-PixelLeak)
 
 1. Keep Privacy Shield enabled (default) — NEVER pass `--no-privacy` on screenshots containing real user/staging data.
-2. NEVER upload screenshots to public third-party hosts or public GitHub repos; attach `.uiproof/proof-strip.png` inside private PRs or use `uses: xixihhhh/uiproof@v0.2.0` for private GitHub Actions workflow artifacts (`npx uiproof pr-guide`).
+2. NEVER upload screenshots to public third-party hosts or public GitHub repos; attach `.uiproof/proof-strip.png` inside private PRs or use `uses: xixihhhh/uiproof@v0.2.0` for private GitHub Actions workflow artifacts (`npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof pr-guide`).

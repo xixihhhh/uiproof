@@ -16,7 +16,7 @@ body:
       label: Minimal Reproduction
       description: Command, config, or minimal HTML snippet that reproduces the issue.
       placeholder: |
-        npx uiproof check ./repro.html --steps "click:#open-modal" --format agent
+        npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz uiproof check ./repro.html --steps "click:#open-modal" --format agent
     validations:
       required: true
   - type: input
