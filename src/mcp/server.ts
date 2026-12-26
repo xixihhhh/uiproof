@@ -3,14 +3,27 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import {
+  compareBaseline,
+  saveBaseline,
+  updateBaseline,
+} from "../baseline/manager.js";
+import {
   UIPROOF_VERSION,
+  parseMaskOption,
   parseStepsOption,
   parseThemesOption,
   parseViewportsOption,
 } from "../config.js";
-import { formatCheckForAgent, formatDiffForAgent } from "../format/agent-formatter.js";
+import {
+  formatBaselineCompareForAgent,
+  formatCheckForAgent,
+  formatDiffForAgent,
+  formatSuiteForAgent,
+} from "../format/agent-formatter.js";
 import { runCheck } from "../runner/check-runner.js";
 import { runDiff } from "../runner/diff-runner.js";
+import { runSuite } from "../runner/suite-runner.js";
+import type { CheckIssue, UiproofConfigFile } from "../types.js";
 
 function stripHeavyBase64<T>(obj: T): T {
   return JSON.parse(
@@ -30,7 +43,7 @@ export function createUiproofMcpServer(): McpServer {
   // Tool 1: uiproof_check
   server.tool(
     "uiproof_check",
-    "Run deterministic geometric & runtime UI checks (horizontal overflow, modal centering & transform conflicts, overflow clipping, pointer occlusion, CLS, broken media, mobile touch targets) across viewports with Post-PixelLeak Privacy Shield ON by default. Returns <400-token repair payload + local screenshot paths.",
+    "Run deterministic geometric, WCAG 2.1 AA contrast, real keyboard Tab focus & sticky-header occlusion, font-load, and runtime UI checks across viewports with Post-PixelLeak Privacy Shield ON by default. Returns <400-token repair payload + local screenshot paths.",
     {
       target: z.string().describe("URL (http://localhost:3000) or local HTML file path"),
       viewports: z
@@ -41,7 +54,11 @@ export function createUiproofMcpServer(): McpServer {
       steps: z
         .string()
         .optional()
-        .describe("Interactive steps separated by ';;' (e.g. 'click:#open-modal;;wait:200')"),
+        .describe("Interactive DSL steps separated by ';;' (click, dblclick, fill, select, hover, press, scroll, waitForSelector, waitForTimeout, checkpoint)"),
+      maskSelectors: z
+        .array(z.string())
+        .optional()
+        .describe("Optional CSS selectors for dynamic regions (clocks, avatars, counters)"),
       privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
       maskCurrency: z.boolean().optional().describe("Also mask currency figures ($1,234.56)"),
       outDir: z.string().optional().describe("Local directory for redacted screenshots (default: .uiproof)"),
@@ -52,6 +69,7 @@ export function createUiproofMcpServer(): McpServer {
         viewports: parseViewportsOption(args.viewports),
         themes: parseThemesOption(args.themes),
         steps: parseStepsOption(args.steps),
+        maskSelectors: args.maskSelectors,
         privacy: args.privacy ?? true,
         maskCurrency: args.maskCurrency ?? false,
         outDir: args.outDir ? path.resolve(args.outDir) : path.resolve(".uiproof"),
@@ -70,9 +88,7 @@ export function createUiproofMcpServer(): McpServer {
               errorCount: compactJson.errorCount,
               warningCount: compactJson.warningCount,
               privacy: compactJson.privacySummary.summary,
-              screenshots: compactJson.captures
-                .map((c) => c.screenshotPath)
-                .filter(Boolean),
+              screenshots: compactJson.captures.map((c) => c.screenshotPath).filter(Boolean),
             })}`,
           },
         ],
@@ -83,13 +99,17 @@ export function createUiproofMcpServer(): McpServer {
   // Tool 2: uiproof_diff
   server.tool(
     "uiproof_diff",
-    "Compare BEFORE vs AFTER UI targets across viewports & interactive steps. Generates a local Retina Before/After/Diff Contact-Sheet Strip PNG (proof-strip.png) and self-contained offline interactive HTML report (report.html), with Post-PixelLeak Privacy Shield active.",
+    "Compare BEFORE vs AFTER UI targets across viewports & interactive steps with optional dynamic --mask exclusion. Generates a local Retina Before/After/Diff Contact-Sheet Strip PNG (proof-strip.png) and 3-mode offline Interactive Proof Studio HTML (report.html), with Post-PixelLeak Privacy Shield active.",
     {
       before: z.string().describe("Before URL or local HTML file path"),
       after: z.string().describe("After URL or local HTML file path"),
       viewports: z.string().optional().describe("Comma-separated viewports (default: 'desktop,mobile')"),
       themes: z.string().optional().describe("Comma-separated themes (default: 'light')"),
       steps: z.string().optional().describe("Interactive steps separated by ';;'"),
+      maskSelectors: z
+        .array(z.string())
+        .optional()
+        .describe("CSS selectors to mask during pixel diff (e.g. ['.live-clock', '.avatar'])"),
       privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
       outDir: z.string().optional().describe("Output directory (default: .uiproof)"),
       title: z.string().optional().describe("Optional title for the proof strip & HTML report"),
@@ -101,6 +121,7 @@ export function createUiproofMcpServer(): McpServer {
         viewports: parseViewportsOption(args.viewports),
         themes: parseThemesOption(args.themes),
         steps: parseStepsOption(args.steps),
+        maskSelectors: args.maskSelectors,
         privacy: args.privacy ?? true,
         outDir: args.outDir ? path.resolve(args.outDir) : path.resolve(".uiproof"),
         title: args.title,
@@ -120,7 +141,7 @@ export function createUiproofMcpServer(): McpServer {
   // Tool 3: uiproof_probe_interaction
   server.tool(
     "uiproof_probe_interaction",
-    "Click/fill/hover an interactive trigger (modal, drawer, popover, dropdown, tab) and verify its exact post-interaction geometry (dx/dy centering offset, Tailwind/Framer transform conflicts, viewport clipping, z-index occlusion).",
+    "Run interaction DSL steps (click, dblclick, fill, select, hover, press, scroll, waitForSelector, waitForTimeout) and verify exact post-interaction geometry (dx/dy centering offset, Tailwind/Framer transform conflicts, viewport clipping, z-index occlusion).",
     {
       target: z.string().describe("URL or local HTML file path"),
       steps: z
@@ -184,6 +205,232 @@ export function createUiproofMcpServer(): McpServer {
           {
             type: "text",
             text: formatCheckForAgent(report),
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 5: uiproof_audit_a11y
+  server.tool(
+    "uiproof_audit_a11y",
+    "Run deep deterministic Accessibility & Typography probes in real Chromium: WCAG 2.1 AA color contrast with alpha-composited DOM background chain (<4.5:1 body / <3.0:1 large), real keyboard Tab focus & sticky-header occlusion, and document.fonts load/fallback integrity.",
+    {
+      target: z.string().describe("URL or local HTML file path"),
+      viewports: z.string().optional().describe("Comma-separated viewports (default: 'desktop,mobile')"),
+      themes: z.string().optional().describe("Comma-separated themes (default: 'light')"),
+      steps: z.string().optional().describe("Optional interaction steps separated by ';;'"),
+      wcagContrast: z.boolean().optional().describe("Run WCAG 2.1 AA contrast probe (default: true)"),
+      keyboardFocus: z.boolean().optional().describe("Run real Tab focus & sticky-header occlusion probe (default: true)"),
+      fontLoad: z.boolean().optional().describe("Run document.fonts load & fallback probe (default: true)"),
+    },
+    async (args) => {
+      const report = await runCheck({
+        target: args.target,
+        viewports: parseViewportsOption(args.viewports),
+        themes: parseThemesOption(args.themes),
+        steps: parseStepsOption(args.steps),
+        probes: {
+          wcagContrast: args.wcagContrast ?? true,
+          keyboardFocus: args.keyboardFocus ?? true,
+          fontLoad: args.fontLoad ?? true,
+        },
+        privacy: true,
+        saveScreenshots: false,
+      });
+
+      const a11yKinds = new Set<CheckIssue["kind"]>([
+        "wcag-contrast",
+        "keyboard-focus",
+        "font-load",
+      ]);
+      const filteredCaptures = report.captures.map((cap) => ({
+        ...cap,
+        issues: cap.issues.filter((i) => a11yKinds.has(i.kind)),
+      }));
+      const a11yErrors = filteredCaptures.reduce(
+        (sum, c) => sum + c.issues.filter((i) => i.severity === "error").length,
+        0
+      );
+      const a11yWarnings = filteredCaptures.reduce(
+        (sum, c) => sum + c.issues.filter((i) => i.severity === "warning").length,
+        0
+      );
+      const a11yReport = {
+        ...report,
+        passed: a11yErrors === 0,
+        errorCount: a11yErrors,
+        warningCount: a11yWarnings,
+        captures: filteredCaptures,
+      };
+
+      const allIssues = filteredCaptures.flatMap((c) => c.issues);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${formatCheckForAgent(a11yReport)}\n\nA11Y_META=${JSON.stringify({
+              passed: a11yReport.passed,
+              wcagContrastErrors: allIssues.filter((i) => i.kind === "wcag-contrast").length,
+              keyboardFocusErrors: allIssues.filter((i) => i.kind === "keyboard-focus").length,
+              fontLoadErrors: allIssues.filter((i) => i.kind === "font-load").length,
+            })}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 6: uiproof_baseline_compare
+  server.tool(
+    "uiproof_baseline_compare",
+    "Local zero-SaaS Golden Baseline snapshot gate (.uiproof/baselines/<name>/ with SHA-256 manifest, --threshold, and --mask dynamic exclusion). Supports comparing against a saved baseline (default) or saving/updating it.",
+    {
+      name: z.string().describe("Baseline snapshot name (e.g. 'main', 'billing-modal')"),
+      target: z.string().optional().describe("URL or local HTML file path"),
+      configPath: z.string().optional().describe("Optional path to uiproof.config.json suite"),
+      action: z
+        .enum(["compare", "save", "update"])
+        .optional()
+        .describe("Baseline operation: compare (default), save, or update"),
+      baselineRootDir: z
+        .string()
+        .optional()
+        .describe("Optional root directory for baselines (default: .uiproof/baselines)"),
+      viewports: z.string().optional().describe("Comma-separated viewports"),
+      themes: z.string().optional().describe("Comma-separated themes"),
+      steps: z.string().optional().describe("Optional interaction steps separated by ';;'"),
+      maskSelectors: z
+        .array(z.string())
+        .optional()
+        .describe("CSS selectors to mask during pixel diff"),
+      threshold: z
+        .number()
+        .optional()
+        .describe("Max allowed diff percentage before failing (default: 0.5)"),
+      outDir: z.string().optional().describe("Optional output dir for diff PNGs & HTML studio"),
+    },
+    async (args) => {
+      const action = args.action ?? "compare";
+      const common = {
+        name: args.name,
+        target: args.target,
+        configPath: args.configPath,
+        baselineRootDir: args.baselineRootDir,
+        viewports: args.viewports ? parseViewportsOption(args.viewports) : undefined,
+        themes: args.themes ? parseThemesOption(args.themes) : undefined,
+        steps: args.steps ? parseStepsOption(args.steps) : undefined,
+        maskSelectors: args.maskSelectors,
+        threshold: args.threshold,
+        outDir: args.outDir ? path.resolve(args.outDir) : undefined,
+        privacy: true,
+      };
+
+      if (action === "save") {
+        const manifest = await saveBaseline(common);
+        return {
+          content: [
+            {
+              type: "text",
+              text: `UIPROOF BASELINE SAVED | name=${manifest.name} entries=${manifest.entries.length} | target=${manifest.target}\nJSON_META=${JSON.stringify({
+                name: manifest.name,
+                entries: manifest.entries.map((e) => ({ key: e.key, sha256: e.sha256 })),
+              })}`,
+            },
+          ],
+        };
+      }
+
+      if (action === "update") {
+        const updated = await updateBaseline(common);
+        return {
+          content: [
+            {
+              type: "text",
+              text: `UIPROOF BASELINE UPDATED | name=${updated.name} changed=${updated.updatedKeys.length} unchanged=${updated.unchangedKeys.length} added=${updated.addedKeys.length}\nJSON_META=${JSON.stringify({
+                name: updated.name,
+                updatedKeys: updated.updatedKeys,
+                unchangedKeys: updated.unchangedKeys,
+                addedKeys: updated.addedKeys,
+              })}`,
+            },
+          ],
+        };
+      }
+
+      const report = await compareBaseline(common);
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${formatBaselineCompareForAgent(report)}\n\nJSON_META=${JSON.stringify({
+              passed: report.passed,
+              visualPassed: report.visualPassed,
+              integrityPassed: report.integrityPassed,
+              overallDiffPercent: report.overallDiffPercent,
+              threshold: report.threshold,
+              failedVisualCount: report.failedVisualCount,
+              errorCount: report.errorCount,
+            })}`,
+          },
+        ],
+      };
+    }
+  );
+
+  // Tool 7: uiproof_run_suite
+  server.tool(
+    "uiproof_run_suite",
+    "Run a multi-route, multi-checkpoint declarative verification suite from uiproof.config.json (or inline JSON config) with auth injection (cookies, headers, localStorage, storageState) and full interaction DSL.",
+    {
+      configPath: z
+        .string()
+        .optional()
+        .describe("Path to uiproof.config.json (defaults to ./uiproof.config.json)"),
+      configJson: z
+        .string()
+        .optional()
+        .describe("Optional inline JSON string matching uiproof.config.json schema"),
+      baseUrl: z.string().optional().describe("Optional baseUrl override"),
+      routes: z
+        .array(z.string())
+        .optional()
+        .describe("Optional subset of route names to run"),
+      mask: z
+        .string()
+        .optional()
+        .describe("Optional comma-separated CSS selectors to mask"),
+      outDir: z.string().optional().describe("Optional output directory for screenshots & suite-report.json"),
+      privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
+    },
+    async (args) => {
+      const parsedConfig = args.configJson
+        ? (JSON.parse(args.configJson) as UiproofConfigFile)
+        : undefined;
+
+      const report = await runSuite({
+        configPath: args.configPath,
+        config: parsedConfig,
+        baseUrl: args.baseUrl,
+        routeFilter: args.routes,
+        maskSelectors: args.mask ? parseMaskOption(args.mask) : undefined,
+        outDir: args.outDir ? path.resolve(args.outDir) : undefined,
+        saveScreenshots: Boolean(args.outDir),
+        privacy: args.privacy ?? true,
+      });
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${formatSuiteForAgent(report)}\n\nJSON_META=${JSON.stringify({
+              passed: report.passed,
+              routeCount: report.routeCount,
+              captureCount: report.captureCount,
+              errorCount: report.errorCount,
+              warningCount: report.warningCount,
+              privacy: report.privacySummary.summary,
+            })}`,
           },
         ],
       };

@@ -33,11 +33,20 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Run full test suite (Unit + MCP + Real Chromium E2E)
+      - name: Run full test suite (Unit + WCAG + Baselines + Suite + 7-Tool MCP + Chromium E2E)
         run: npm test
 
-      - name: Verify CLI smoke check on demo app
+      - name: Verify CLI check, suite, pr-markdown & dogfood docs check
         run: |
           node dist/cli.js check examples/demo-app/after-fixed.html \
             --config examples/demo-app/uiproof.config.json \
             --format agent
+          node dist/cli.js suite examples/demo-app/uiproof.config.json \
+            --format agent
+          node dist/cli.js check docs/index.html --format agent
+          node dist/cli.js check docs/assets/demo-report.html --format agent
+          node dist/cli.js pr-markdown \
+            --target examples/demo-app/after-fixed.html \
+            --config examples/demo-app/uiproof.config.json \
+            --out /tmp/uiproof-ci-pr-proof.md
+          test -s /tmp/uiproof-ci-pr-proof.md

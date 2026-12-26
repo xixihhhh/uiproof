@@ -1,4 +1,10 @@
-import type { CheckReport, DiffReport, CheckIssue } from "../types.js";
+import type {
+  BaselineCompareReport,
+  CheckIssue,
+  CheckReport,
+  DiffReport,
+  SuiteReport,
+} from "../types.js";
 
 /**
  * Rough token estimator (~4 chars per token for compact ASCII/JSON output).
@@ -24,6 +30,12 @@ function formatMetricsCompact(metrics?: CheckIssue["metrics"]): string {
     "overflowPx",
     "clippedPx",
     "occludedBy",
+    "occludedByHeader",
+    "ratio",
+    "requiredRatio",
+    "fgHex",
+    "bgHex",
+    "failedFamily",
     "clsScore",
     "minDimPx",
     "deltaOverflowPx",
@@ -38,6 +50,39 @@ function formatMetricsCompact(metrics?: CheckIssue["metrics"]): string {
   return parts.length ? ` [${parts.join(" ")}]` : "";
 }
 
+const KIND_PRIORITY: Record<CheckIssue["kind"], number> = {
+  "modal-centering": 1,
+  "horizontal-overflow": 2,
+  "pointer-occlusion": 3,
+  "wcag-contrast": 4,
+  "keyboard-focus": 5,
+  "font-load": 6,
+  "overflow-clipping": 7,
+  "broken-media": 8,
+  "runtime-error": 9,
+  cls: 10,
+  "touch-target-or-overlap": 11,
+  "stress-regression": 12,
+};
+
+function orderDistinctKindsFirst<T extends { issue: CheckIssue }>(items: T[]): T[] {
+  const sorted = [...items].sort(
+    (a, b) => (KIND_PRIORITY[a.issue.kind] ?? 99) - (KIND_PRIORITY[b.issue.kind] ?? 99)
+  );
+  const firstPerKind: T[] = [];
+  const extras: T[] = [];
+  const seenKinds = new Set<string>();
+  for (const item of sorted) {
+    if (!seenKinds.has(item.issue.kind)) {
+      seenKinds.add(item.issue.kind);
+      firstPerKind.push(item);
+    } else {
+      extras.push(item);
+    }
+  }
+  return [...firstPerKind, ...extras];
+}
+
 /**
  * Formats a CheckReport into an ultra-low-token (<400 tokens) structured repair payload
  * optimized for Claude Code, Codex, and Cursor to fix UI bugs in a single turn.
@@ -49,7 +94,6 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
     `PRIVACY: ${report.privacySummary.summary}`,
   ];
 
-  // Deduplicate identical issues across themes/viewports while noting which viewports failed
   interface GroupedIssue {
     viewports: string[];
     issue: CheckIssue;
@@ -57,7 +101,8 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
   const grouped = new Map<string, GroupedIssue>();
 
   for (const cap of report.captures) {
-    const vpTag = `${cap.viewport.name}(${cap.viewport.width}x${cap.viewport.height}${cap.theme === "dark" ? ",dark" : ""})`;
+    const cpPart = cap.checkpointName ? `@${cap.checkpointName}` : "";
+    const vpTag = `${cap.viewport.name}${cpPart}(${cap.viewport.width}x${cap.viewport.height}${cap.theme === "dark" ? ",dark" : ""})`;
     for (const issue of cap.issues) {
       const key = `${issue.kind}|${issue.selector}|${issue.summary}`;
       const existing = grouped.get(key);
@@ -70,38 +115,28 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
   }
 
   if (grouped.size === 0) {
-    lines.push("CHECKS: 0 geometric/runtime regressions detected across all viewports.");
+    lines.push("CHECKS: 0 geometric, WCAG AA, keyboard-focus, font, or runtime regressions detected.");
     return lines.join("\n");
   }
 
-  // Prioritize one issue from each distinct check kind first so agents see every bug class inside <400 tokens
-  const allGrouped = Array.from(grouped.values());
-  const firstPerKind: GroupedIssue[] = [];
-  const extras: GroupedIssue[] = [];
-  const seenKinds = new Set<string>();
-  for (const item of allGrouped) {
-    if (!seenKinds.has(item.issue.kind)) {
-      seenKinds.add(item.issue.kind);
-      firstPerKind.push(item);
-    } else {
-      extras.push(item);
-    }
-  }
-  const ordered = [...firstPerKind, ...extras];
-
+  const ordered = orderDistinctKindsFirst(Array.from(grouped.values()));
   const maxChars = maxTokenBudget * 4;
   let emitted = 0;
+
   for (const { viewports, issue } of ordered) {
+    const compactFix = issue.fixHint.length > 108 ? `${issue.fixHint.slice(0, 105)}...` : issue.fixHint;
+    const omitCss = issue.kind === "wcag-contrast" || issue.kind === "font-load";
     const entry = [
-      `- [${issue.severity.toUpperCase()}][${issue.kind}] ${viewports.join(",")} :: ${issue.selector}${formatMetricsCompact(issue.metrics)}${formatCssCompact(issue.css)}`,
-      `  cause: ${issue.summary}`,
-      `  fix: ${issue.fixHint}`,
+      `- [${issue.severity.toUpperCase()}][${issue.kind}] ${viewports.join(",")} :: ${issue.selector}${formatMetricsCompact(issue.metrics)}${omitCss ? "" : formatCssCompact(issue.css)}`,
+      `  fix: ${compactFix}`,
     ].join("\n");
 
     const candidate = [...lines, entry].join("\n");
     if (candidate.length > maxChars && emitted > 0) {
       const remaining = ordered.length - emitted;
-      lines.push(`... +${remaining} more issue(s) truncated to stay within <400 token budget (run --json for full dump).`);
+      lines.push(
+        `... +${remaining} more issue(s) truncated to stay within <400 token budget (run --json for full dump).`
+      );
       break;
     }
     lines.push(entry);
@@ -112,7 +147,7 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
 }
 
 /**
- * Formats a DiffReport into a compact (<400 tokens) verification summary for Coding Agents.
+ * Formats a DiffReport into a compact (<400 tokens) verification/fix prompt for Coding Agents.
  */
 export function formatDiffForAgent(report: DiffReport, maxTokenBudget = 380): string {
   const status = report.passed ? "PASS" : "FAIL";
@@ -125,18 +160,97 @@ export function formatDiffForAgent(report: DiffReport, maxTokenBudget = 380): st
 
   const maxChars = maxTokenBudget * 4;
   for (const cmp of report.comparisons) {
-    const vpLine = `- ${cmp.viewport.name}(${cmp.viewport.width}x${cmp.viewport.height}) diff=${cmp.diffPercent}% fixed=${cmp.fixedIssues.length} remaining=${cmp.remainingIssues.length} new=${cmp.newIssues.length}`;
+    const cp = cmp.checkpointName ? `@${cmp.checkpointName}` : "";
+    const vpLine = `- ${cmp.viewport.name}${cp}(${cmp.viewport.width}x${cmp.viewport.height}) diff=${cmp.diffPercent}% fixed=${cmp.fixedIssues.length} remaining=${cmp.remainingIssues.length} new=${cmp.newIssues.length}`;
     if ([...lines, vpLine].join("\n").length > maxChars) break;
     lines.push(vpLine);
-    for (const fixed of cmp.fixedIssues.slice(0, 3)) {
+
+    const openOrdered = orderDistinctKindsFirst(
+      [...cmp.remainingIssues, ...cmp.newIssues].map((issue) => ({ issue }))
+    );
+    for (const { issue: rem } of openOrdered.slice(0, 4)) {
+      const l = `  OPEN  [${rem.kind}] ${rem.selector}${formatMetricsCompact(rem.metrics)}: ${rem.summary} -> ${rem.fixHint}`;
+      if ([...lines, l].join("\n").length > maxChars) break;
+      lines.push(l);
+    }
+
+    const fixedOrdered = orderDistinctKindsFirst(cmp.fixedIssues.map((issue) => ({ issue })));
+    for (const { issue: fixed } of fixedOrdered.slice(0, 4)) {
       const l = `  FIXED [${fixed.kind}] ${fixed.selector}: ${fixed.summary}`;
       if ([...lines, l].join("\n").length > maxChars) break;
       lines.push(l);
     }
-    for (const rem of [...cmp.remainingIssues, ...cmp.newIssues].slice(0, 3)) {
-      const l = `  OPEN  [${rem.kind}] ${rem.selector}: ${rem.summary} -> ${rem.fixHint}`;
-      if ([...lines, l].join("\n").length > maxChars) break;
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Formats a multi-route SuiteReport into a <400-token Coding Agent repair summary.
+ */
+export function formatSuiteForAgent(report: SuiteReport, maxTokenBudget = 380): string {
+  const status = report.passed ? "PASS" : "FAIL";
+  const lines: string[] = [
+    `UIPROOF SUITE ${status} | routes=${report.routeCount} captures=${report.captureCount} errors=${report.errorCount} warnings=${report.warningCount}`,
+    `PRIVACY: ${report.privacySummary.summary}`,
+  ];
+
+  const maxChars = maxTokenBudget * 4;
+  for (const route of report.routes) {
+    const rLine = `- ROUTE ${route.routeName} [${route.passed ? "PASS" : "FAIL"}] captures=${route.captures.length} errors=${route.errorCount}`;
+    if ([...lines, rLine].join("\n").length > maxChars) break;
+    lines.push(rLine);
+
+    const routeIssues = route.captures.flatMap((c) =>
+      c.issues.map((issue) => ({
+        tag: `${c.checkpointName ?? c.stepLabel}@${c.viewport.name}`,
+        issue,
+      }))
+    );
+    const ordered = orderDistinctKindsFirst(routeIssues);
+    for (const { tag, issue } of ordered.slice(0, 4)) {
+      const l = `  [${issue.severity.toUpperCase()}][${issue.kind}] ${tag} :: ${issue.selector}${formatMetricsCompact(issue.metrics)} -> ${issue.fixHint}`;
+      if ([...lines, l].join("\n").length > maxChars) {
+        lines.push("... truncated to stay within <400 token budget.");
+        return lines.join("\n");
+      }
       lines.push(l);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+/**
+ * Formats a BaselineCompareReport into a <400-token Coding Agent summary.
+ */
+export function formatBaselineCompareForAgent(
+  report: BaselineCompareReport,
+  maxTokenBudget = 380
+): string {
+  const status = report.passed ? "PASS" : "FAIL";
+  const lines: string[] = [
+    `UIPROOF BASELINE ${status} | name=${report.name} avgDiff=${report.overallDiffPercent}% (max ${report.threshold}%) | failedVisual=${report.failedVisualCount} errors=${report.errorCount}`,
+    `PRIVACY: ${report.privacySummary.summary}`,
+  ];
+  if (!report.integrityPassed) {
+    lines.push("INTEGRITY: SHA-256 mismatch detected in baseline manifest!");
+  }
+  if (report.missingKeys.length > 0) {
+    lines.push(`MISSING_KEYS: ${report.missingKeys.join(", ")}`);
+  }
+
+  const maxChars = maxTokenBudget * 4;
+  for (const cmp of report.comparisons) {
+    const badge = cmp.passed ? "PASS" : "FAIL";
+    const maskPart = cmp.maskedPixels > 0 ? ` maskedPx=${cmp.maskedPixels}` : "";
+    const l = `- [${badge}] ${cmp.key} diff=${cmp.diffPercent}% (<= ${cmp.threshold}%)${maskPart} errors=${cmp.errorCount} sha256=${cmp.currentSha256.slice(0, 10)}`;
+    if ([...lines, l].join("\n").length > maxChars) break;
+    lines.push(l);
+    for (const iss of cmp.issues.filter((i) => i.severity === "error").slice(0, 2)) {
+      const il = `  [${iss.kind}] ${iss.selector}: ${iss.summary}`;
+      if ([...lines, il].join("\n").length > maxChars) break;
+      lines.push(il);
     }
   }
 

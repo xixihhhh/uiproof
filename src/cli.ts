@@ -2,18 +2,45 @@ import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
 import {
+  compareBaseline,
+  listBaselines,
+  resolveBaselineDir,
+  saveBaseline,
+  updateBaseline,
+} from "./baseline/manager.js";
+import {
   UIPROOF_VERSION,
   loadConfigFile,
+  parseMaskOption,
   parseStepsOption,
   parseThemesOption,
   parseViewportsOption,
+  resolveConfigFilePath,
 } from "./config.js";
-import { formatCheckForAgent, formatDiffForAgent } from "./format/agent-formatter.js";
-import { formatCheckForConsole, formatDiffForConsole } from "./format/console-formatter.js";
+import {
+  formatBaselineCompareForAgent,
+  formatCheckForAgent,
+  formatDiffForAgent,
+  formatSuiteForAgent,
+} from "./format/agent-formatter.js";
+import {
+  formatBaselineCompareForConsole,
+  formatBaselineManifestForConsole,
+  formatBaselineUpdateForConsole,
+  formatCheckForConsole,
+  formatDiffForConsole,
+  formatSuiteForConsole,
+} from "./format/console-formatter.js";
 import { renderPrGuide } from "./format/pr-guide.js";
+import {
+  type AnyProofReport,
+  generatePrMarkdown,
+  writePrMarkdown,
+} from "./format/pr-markdown.js";
 import { startMcpServer } from "./mcp/server.js";
 import { runCheck } from "./runner/check-runner.js";
 import { runDiff } from "./runner/diff-runner.js";
+import { runSuite } from "./runner/suite-runner.js";
 
 function stripBase64<T>(data: T): T {
   return JSON.parse(
@@ -28,32 +55,39 @@ const program = new Command();
 program
   .name("uiproof")
   .description(
-    "Local-first interactive visual verification & Post-PixelLeak PR proof gate for Coding Agents"
+    "Local-first interactive visual verification, WCAG AA / focus probing, golden baselines & Post-PixelLeak PR proof gate"
   )
   .version(UIPROOF_VERSION);
 
 program
   .command("check")
-  .description("Run deterministic geometric, interaction & runtime checks on a URL or local HTML file")
+  .description(
+    "Run deterministic geometric, WCAG 2.1 AA contrast, keyboard focus, font-load & runtime checks"
+  )
   .argument("<target>", "URL (e.g. http://localhost:3000) or local HTML file")
   .option("-v, --viewports <list>", "Viewports (e.g. desktop,mobile or 1440x900,390x844)")
-  .option("-t, --themes <list>", "Color schemes (light, dark, or light,dark)", "light")
+  .option("-t, --themes <list>", "Color schemes (light, dark, or light,dark)")
   .option(
     "-s, --steps <steps...>",
-    "Interactive steps (e.g. 'click:#open-modal' 'wait:200', or ';;'-separated)"
+    "Interactive DSL steps (click, dblclick, fill, select, hover, press, scroll, waitForSelector, waitForTimeout, checkpoint)"
   )
   .option("-c, --config <path>", "Path to uiproof.config.json")
   .option("--center <selectors...>", "Extra selectors that must be centered in viewport")
+  .option("--mask <selectors...>", "CSS selectors for dynamic regions (clocks, avatars, counters)")
+  .option("--no-wcag", "Disable WCAG 2.1 AA color contrast probe")
+  .option("--no-focus", "Disable real keyboard Tab focus & sticky-header occlusion probe")
+  .option("--no-fonts", "Disable document.fonts load & fallback probe")
   .option("--stress", "Run non-destructive worst-case data stress probe", false)
   .option("--mask-currency", "Mask currency amounts in Privacy Shield", false)
   .option("--redact <selectors...>", "Additional CSS selectors to redact before screenshot")
   .option("--no-privacy", "Disable Post-PixelLeak Privacy Shield (not recommended)")
-  .option("-o, --out <dir>", "Directory to save redacted screenshots")
+  .option("-o, --out <dir>", "Directory to save redacted screenshots & check-report.json")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (target: string, opts) => {
     try {
+      const cfgPath = resolveConfigFilePath(opts.config);
       const cfg = loadConfigFile(opts.config);
       const format = opts.json ? "json" : opts.format;
       const viewports = opts.viewports
@@ -65,16 +99,26 @@ program
       const steps = opts.steps
         ? parseStepsOption(opts.steps)
         : cfg?.steps ?? [];
+      const maskSelectors = Array.from(
+        new Set([...(cfg?.maskSelectors ?? []), ...parseMaskOption(opts.mask)])
+      );
 
       const report = await runCheck({
         target,
         viewports,
         themes,
         steps,
+        auth: cfg?.auth,
         privacy: opts.privacy !== false && (cfg?.privacy ?? true),
         maskCurrency: Boolean(opts.maskCurrency || cfg?.maskCurrency),
         redactSelectors: opts.redact ?? cfg?.redactSelectors,
+        maskSelectors,
         centerSelectors: opts.center ?? cfg?.centerSelectors,
+        probes: {
+          wcagContrast: opts.wcag !== false && (cfg?.probes?.wcagContrast ?? true),
+          keyboardFocus: opts.focus !== false && (cfg?.probes?.keyboardFocus ?? true),
+          fontLoad: opts.fonts !== false && (cfg?.probes?.fontLoad ?? true),
+        },
         stress: Boolean(opts.stress || cfg?.stress),
         stressSelectors: cfg?.stressSelectors,
         outDir: opts.out,
@@ -82,7 +126,17 @@ program
         executablePath: opts.chrome,
         clsThreshold: cfg?.clsThreshold,
         centerTolerancePx: cfg?.centerTolerancePx,
+        baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
       });
+
+      if (opts.out) {
+        fs.mkdirSync(opts.out, { recursive: true });
+        fs.writeFileSync(
+          path.resolve(opts.out, "check-report.json"),
+          JSON.stringify(stripBase64(report), null, 2) + "\n",
+          "utf8"
+        );
+      }
 
       if (format === "json") {
         console.log(JSON.stringify(stripBase64(report), null, 2));
@@ -102,15 +156,19 @@ program
 program
   .command("diff")
   .description(
-    "Compare BEFORE vs AFTER URLs/files and generate annotated proof-strip.png + offline report.html"
+    "Compare BEFORE vs AFTER targets and generate annotated proof-strip.png + 3-mode offline Proof Studio HTML"
   )
   .argument("<before>", "Before URL or HTML file")
   .argument("<after>", "After URL or HTML file")
   .option("-v, --viewports <list>", "Viewports (default: desktop,mobile)")
-  .option("-t, --themes <list>", "Color schemes (light, dark, or light,dark)", "light")
-  .option("-s, --steps <steps...>", "Interactive steps (e.g. 'click:#open-modal')")
+  .option("-t, --themes <list>", "Color schemes (light, dark, or light,dark)")
+  .option("-s, --steps <steps...>", "Interactive DSL steps")
   .option("-c, --config <path>", "Path to uiproof.config.json")
   .option("--center <selectors...>", "Extra selectors that must be centered")
+  .option("--mask <selectors...>", "CSS selectors to mask during pixel diff")
+  .option("--no-wcag", "Disable WCAG 2.1 AA contrast probe")
+  .option("--no-focus", "Disable real keyboard Tab focus probe")
+  .option("--no-fonts", "Disable document.fonts load probe")
   .option("--stress", "Also run worst-case data stress probe", false)
   .option("--mask-currency", "Mask currency figures in Privacy Shield", false)
   .option("--redact <selectors...>", "Extra CSS selectors to redact")
@@ -124,6 +182,7 @@ program
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (before: string, after: string, opts) => {
     try {
+      const cfgPath = resolveConfigFilePath(opts.config);
       const cfg = loadConfigFile(opts.config);
       const format = opts.json ? "json" : opts.format;
       const viewports = opts.viewports
@@ -135,6 +194,9 @@ program
       const steps = opts.steps
         ? parseStepsOption(opts.steps)
         : cfg?.steps ?? [];
+      const maskSelectors = Array.from(
+        new Set([...(cfg?.maskSelectors ?? []), ...parseMaskOption(opts.mask)])
+      );
 
       const report = await runDiff({
         before,
@@ -142,10 +204,17 @@ program
         viewports,
         themes,
         steps,
+        auth: cfg?.auth,
         privacy: opts.privacy !== false && (cfg?.privacy ?? true),
         maskCurrency: Boolean(opts.maskCurrency || cfg?.maskCurrency),
         redactSelectors: opts.redact ?? cfg?.redactSelectors,
+        maskSelectors,
         centerSelectors: opts.center ?? cfg?.centerSelectors,
+        probes: {
+          wcagContrast: opts.wcag !== false && (cfg?.probes?.wcagContrast ?? true),
+          keyboardFocus: opts.focus !== false && (cfg?.probes?.keyboardFocus ?? true),
+          fontLoad: opts.fonts !== false && (cfg?.probes?.fontLoad ?? true),
+        },
         stress: Boolean(opts.stress || cfg?.stress),
         stressSelectors: cfg?.stressSelectors,
         outDir: opts.out,
@@ -155,7 +224,14 @@ program
         executablePath: opts.chrome,
         clsThreshold: cfg?.clsThreshold,
         centerTolerancePx: cfg?.centerTolerancePx,
+        baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
       });
+
+      fs.writeFileSync(
+        path.resolve(opts.out, "diff-report.json"),
+        JSON.stringify(stripBase64(report), null, 2) + "\n",
+        "utf8"
+      );
 
       if (format === "json") {
         console.log(JSON.stringify(stripBase64(report), null, 2));
@@ -173,6 +249,311 @@ program
   });
 
 program
+  .command("suite")
+  .description("Run a multi-route, multi-checkpoint declarative verification suite from uiproof.config.json")
+  .argument("[configPath]", "Path to uiproof.config.json (default: ./uiproof.config.json)")
+  .option("-c, --config <path>", "Explicit path to uiproof.config.json")
+  .option("--base-url <url>", "Override baseUrl in config")
+  .option("--route <names...>", "Filter to specific route name(s)")
+  .option("--mask <selectors...>", "Additional CSS selectors to mask")
+  .option("--mask-currency", "Mask currency figures in Privacy Shield", false)
+  .option("--no-privacy", "Disable Post-PixelLeak Privacy Shield (not recommended)")
+  .option("-o, --out <dir>", "Output directory for redacted screenshots & suite-report.json")
+  .option("-f, --format <mode>", "Output format: console | agent | json", "console")
+  .option("--json", "Shorthand for --format json", false)
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (configArg: string | undefined, opts) => {
+    try {
+      const format = opts.json ? "json" : opts.format;
+      const report = await runSuite({
+        configPath: opts.config ?? configArg,
+        baseUrl: opts.baseUrl,
+        routeFilter: opts.route,
+        maskSelectors: parseMaskOption(opts.mask),
+        maskCurrency: Boolean(opts.maskCurrency),
+        privacy: opts.privacy !== false,
+        outDir: opts.out,
+        saveScreenshots: Boolean(opts.out),
+        executablePath: opts.chrome,
+      });
+
+      if (format === "json") {
+        console.log(JSON.stringify(stripBase64(report), null, 2));
+      } else if (format === "agent") {
+        console.log(formatSuiteForAgent(report));
+      } else {
+        console.log(formatSuiteForConsole(report));
+      }
+
+      process.exitCode = report.passed ? 0 : 1;
+    } catch (err) {
+      console.error(`uiproof suite failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+const baselineCmd = program
+  .command("baseline")
+  .description("Manage local Golden Baseline snapshots (.uiproof/baselines/<name>/) with SHA-256 manifests");
+
+baselineCmd
+  .command("save")
+  .description("Capture and save a new local Golden Baseline snapshot with SHA-256 manifest")
+  .argument("<name>", "Baseline name (e.g. main, billing)")
+  .argument("[target]", "Target URL or local HTML file (omit when using --config routes)")
+  .option("-c, --config <path>", "Path to uiproof.config.json")
+  .option("--dir <path>", "Custom baseline root directory (default: .uiproof/baselines)")
+  .option("-v, --viewports <list>", "Viewports")
+  .option("-t, --themes <list>", "Color schemes")
+  .option("-s, --steps <steps...>", "Interactive DSL steps")
+  .option("--mask <selectors...>", "CSS selectors to mask during comparisons")
+  .option("--no-privacy", "Disable Privacy Shield (not recommended)")
+  .option("--json", "Output manifest as JSON", false)
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (name: string, target: string | undefined, opts) => {
+    try {
+      const cfg = loadConfigFile(opts.config);
+      const manifest = await saveBaseline({
+        name,
+        target,
+        configPath: opts.config,
+        config: !target && cfg ? cfg : undefined,
+        baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
+        themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+        steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
+        auth: cfg?.auth,
+        maskSelectors: Array.from(
+          new Set([...(cfg?.maskSelectors ?? []), ...parseMaskOption(opts.mask)])
+        ),
+        privacy: opts.privacy !== false && (cfg?.privacy ?? true),
+        executablePath: opts.chrome,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify(manifest, null, 2));
+      } else {
+        console.log(formatBaselineManifestForConsole(manifest, resolveBaselineDir(name, opts.dir ?? cfg?.baselineDir)));
+      }
+      process.exitCode = 0;
+    } catch (err) {
+      console.error(`uiproof baseline save failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+baselineCmd
+  .command("compare")
+  .description("Compare current UI against a saved Golden Baseline with SHA-256 verification & --mask")
+  .argument("<name>", "Baseline name")
+  .argument("[target]", "Target URL or local HTML file (defaults to manifest target)")
+  .option("-c, --config <path>", "Path to uiproof.config.json")
+  .option("--dir <path>", "Custom baseline root directory (default: .uiproof/baselines)")
+  .option("-v, --viewports <list>", "Viewports")
+  .option("-t, --themes <list>", "Color schemes")
+  .option("-s, --steps <steps...>", "Interactive DSL steps")
+  .option("--mask <selectors...>", "CSS selectors to exclude from pixel diff")
+  .option("--threshold <percent>", "Max allowed diff percentage (default: 0.5)", "0.5")
+  .option("-o, --out <dir>", "Output dir for diff PNGs, proof-strip.png & report.html")
+  .option("--no-privacy", "Disable Privacy Shield (not recommended)")
+  .option("-f, --format <mode>", "Output format: console | agent | json", "console")
+  .option("--json", "Shorthand for --format json", false)
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (name: string, target: string | undefined, opts) => {
+    try {
+      const cfg = loadConfigFile(opts.config);
+      const format = opts.json ? "json" : opts.format;
+      const threshold = Number(opts.threshold);
+      if (!Number.isFinite(threshold) || threshold < 0) {
+        throw new Error(`Invalid --threshold "${opts.threshold}". Expected a non-negative number.`);
+      }
+
+      const report = await compareBaseline({
+        name,
+        target,
+        configPath: opts.config,
+        config: !target && cfg ? cfg : undefined,
+        baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        viewports: opts.viewports ? parseViewportsOption(opts.viewports) : undefined,
+        themes: opts.themes ? parseThemesOption(opts.themes) : undefined,
+        steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
+        auth: cfg?.auth,
+        maskSelectors: parseMaskOption(opts.mask),
+        threshold,
+        outDir: opts.out,
+        privacy: opts.privacy !== false && (cfg?.privacy ?? true),
+        executablePath: opts.chrome,
+      });
+
+      if (opts.out) {
+        fs.mkdirSync(opts.out, { recursive: true });
+        fs.writeFileSync(
+          path.resolve(opts.out, "baseline-report.json"),
+          JSON.stringify(stripBase64(report), null, 2) + "\n",
+          "utf8"
+        );
+      }
+
+      if (format === "json") {
+        console.log(JSON.stringify(stripBase64(report), null, 2));
+      } else if (format === "agent") {
+        console.log(formatBaselineCompareForAgent(report));
+      } else {
+        console.log(formatBaselineCompareForConsole(report));
+      }
+
+      process.exitCode = report.passed ? 0 : 1;
+    } catch (err) {
+      console.error(`uiproof baseline compare failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+baselineCmd
+  .command("update")
+  .description("Re-capture and update an existing Golden Baseline snapshot & SHA-256 manifest")
+  .argument("<name>", "Existing baseline name")
+  .argument("[target]", "Target URL or local HTML file (defaults to manifest target)")
+  .option("-c, --config <path>", "Path to uiproof.config.json")
+  .option("--dir <path>", "Custom baseline root directory (default: .uiproof/baselines)")
+  .option("-v, --viewports <list>", "Viewports")
+  .option("-t, --themes <list>", "Color schemes")
+  .option("-s, --steps <steps...>", "Interactive DSL steps")
+  .option("--mask <selectors...>", "Additional CSS selectors to mask")
+  .option("--no-privacy", "Disable Privacy Shield (not recommended)")
+  .option("--json", "Output update summary as JSON", false)
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (name: string, target: string | undefined, opts) => {
+    try {
+      const cfg = loadConfigFile(opts.config);
+      const report = await updateBaseline({
+        name,
+        target,
+        configPath: opts.config,
+        config: !target && cfg ? cfg : undefined,
+        baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
+        themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+        steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
+        auth: cfg?.auth,
+        maskSelectors: parseMaskOption(opts.mask),
+        privacy: opts.privacy !== false && (cfg?.privacy ?? true),
+        executablePath: opts.chrome,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify(report, null, 2));
+      } else {
+        console.log(formatBaselineUpdateForConsole(report));
+      }
+      process.exitCode = 0;
+    } catch (err) {
+      console.error(`uiproof baseline update failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+baselineCmd
+  .command("list")
+  .description("List saved local Golden Baselines")
+  .option("--dir <path>", "Custom baseline root directory (default: .uiproof/baselines)")
+  .option("--json", "Output list as JSON", false)
+  .action((opts) => {
+    const items = listBaselines(opts.dir);
+    if (opts.json) {
+      console.log(JSON.stringify(items, null, 2));
+      return;
+    }
+    if (items.length === 0) {
+      console.log("No saved baselines found.");
+      return;
+    }
+    for (const item of items) {
+      console.log(`• ${item.name} (${item.entryCount} entries, updated ${item.updatedAt}) — ${item.target}`);
+    }
+  });
+
+program
+  .command("pr-markdown")
+  .description("Generate Post-PixelLeak safe PR_PROOF.md summary tables (deltas, WCAG, focus, PII redactions)")
+  .option("-i, --input <reportJson>", "Read an existing check/diff/suite/baseline JSON report")
+  .option("--before <target>", "Live diff BEFORE URL/file")
+  .option("--after <target>", "Live diff AFTER URL/file")
+  .option("--target <target>", "Live single check URL/file")
+  .option("-c, --config <path>", "Path to uiproof.config.json (or live suite)")
+  .option("-v, --viewports <list>", "Viewports for live run")
+  .option("-t, --themes <list>", "Themes for live run")
+  .option("-s, --steps <steps...>", "Steps for live run")
+  .option("--mask <selectors...>", "CSS selectors to mask")
+  .option("--title <text>", "Custom PR Markdown heading")
+  .option("--artifact-name <name>", "Private GitHub Actions artifact name", "uiproof-proof-artifacts")
+  .option("-o, --out <path>", "Write PR Markdown to file (e.g. PR_PROOF.md) instead of stdout")
+  .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
+  .action(async (opts) => {
+    try {
+      let report: AnyProofReport;
+      if (opts.input) {
+        const absIn = path.resolve(opts.input);
+        report = JSON.parse(fs.readFileSync(absIn, "utf8")) as AnyProofReport;
+      } else if (opts.before && opts.after) {
+        const cfg = loadConfigFile(opts.config);
+        report = await runDiff({
+          before: opts.before,
+          after: opts.after,
+          viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
+          themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+          steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
+          maskSelectors: parseMaskOption(opts.mask),
+          privacy: true,
+          executablePath: opts.chrome,
+        });
+      } else if (opts.target) {
+        const cfg = loadConfigFile(opts.config);
+        report = await runCheck({
+          target: opts.target,
+          viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
+          themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+          steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
+          maskSelectors: parseMaskOption(opts.mask),
+          privacy: true,
+          saveScreenshots: false,
+          executablePath: opts.chrome,
+        });
+      } else if (opts.config) {
+        report = await runSuite({
+          configPath: opts.config,
+          maskSelectors: parseMaskOption(opts.mask),
+          privacy: true,
+          executablePath: opts.chrome,
+        });
+      } else {
+        throw new Error(
+          "Provide --input <report.json>, --before/--after, --target <url>, or --config <uiproof.config.json>."
+        );
+      }
+
+      if (opts.out) {
+        const written = writePrMarkdown(report, opts.out, {
+          title: opts.title,
+          artifactName: opts.artifactName,
+        });
+        console.log(`Wrote PR proof markdown to ${written}`);
+      } else {
+        console.log(
+          generatePrMarkdown(report, {
+            title: opts.title,
+            artifactName: opts.artifactName,
+          })
+        );
+      }
+      process.exitCode = report.passed ? 0 : 1;
+    } catch (err) {
+      console.error(`uiproof pr-markdown failed: ${err instanceof Error ? err.message : String(err)}`);
+      process.exitCode = 2;
+    }
+  });
+
+program
   .command("pr-guide")
   .description("Print Post-PixelLeak safe PR screenshot & GitHub Actions artifact instructions")
   .action(() => {
@@ -181,7 +562,7 @@ program
 
 program
   .command("init")
-  .description("Create a starter uiproof.config.json in the current directory")
+  .description("Create a starter v0.2.0 uiproof.config.json in the current directory")
   .action(() => {
     const dest = path.resolve(process.cwd(), "uiproof.config.json");
     if (fs.existsSync(dest)) {
@@ -190,16 +571,33 @@ program
       return;
     }
     const starter = {
+      baseUrl: "http://localhost:3000",
       viewports: [
         { name: "desktop", width: 1440, height: 900, isMobile: false },
         { name: "mobile", width: 390, height: 844, isMobile: true },
       ],
       themes: ["light"],
-      steps: [{ type: "click", selector: "#open-upgrade-modal", waitAfterMs: 250 }],
       privacy: true,
       maskCurrency: false,
+      maskSelectors: [".live-clock", "[data-dynamic]"],
+      probes: {
+        wcagContrast: true,
+        keyboardFocus: true,
+        fontLoad: true,
+      },
       clsThreshold: 0.1,
       centerTolerancePx: 16,
+      routes: [
+        {
+          name: "home",
+          path: "/",
+          steps: [
+            { type: "checkpoint", name: "initial" },
+            { type: "click", selector: "#open-upgrade-modal", waitAfterMs: 250 },
+            { type: "checkpoint", name: "modal-open" },
+          ],
+        },
+      ],
     };
     fs.writeFileSync(dest, JSON.stringify(starter, null, 2) + "\n", "utf8");
     console.log(`Created ${dest}`);
@@ -207,7 +605,7 @@ program
 
 program
   .command("mcp")
-  .description("Start the built-in stdio MCP server for Claude Code, Codex, and Cursor")
+  .description("Start the built-in 7-tool stdio MCP server for Claude Code, Codex, and Cursor")
   .action(async () => {
     await startMcpServer();
   });

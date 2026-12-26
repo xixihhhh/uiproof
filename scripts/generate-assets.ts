@@ -33,7 +33,7 @@ async function main() {
     outDir: tmpOut,
     proofStripPath,
     htmlReportPath,
-    title: "uiproof / Acme Cloud Billing PR #412 Proof Strip",
+    title: "uiproof / Acme Cloud Billing PR #412 Proof Studio",
   });
 
   console.log(formatDiffForConsole(report));
@@ -70,7 +70,7 @@ async function main() {
     position: absolute;
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
     font-size: 13px;
-    color: #A1A1AA;
+    color: #71717A;
     line-height: 1;
   }
   .rm-tl { top: 18px; left: 22px; }
@@ -80,7 +80,7 @@ async function main() {
   .left {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
   }
   .brand-line {
     display: flex;
@@ -99,35 +99,35 @@ async function main() {
     font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.06em;
-    color: #52525B;
+    color: #3F3F46;
     border: 1px solid #CEC9BE;
     background: #FFFFFF;
     padding: 4px 9px;
   }
   h1 {
-    font-size: 52px;
+    font-size: 50px;
     font-weight: 800;
     letter-spacing: -0.045em;
     line-height: 1.03;
     color: #0C0C0E;
   }
   .lead {
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 500;
     line-height: 1.48;
-    color: #52525B;
+    color: #3F3F46;
     max-width: 540px;
   }
   .spec-list {
     border-top: 1px solid #CEC9BE;
     border-bottom: 1px solid #CEC9BE;
-    padding: 16px 0;
+    padding: 15px 0;
     display: flex;
     flex-direction: column;
     gap: 9px;
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    letter-spacing: 0.03em;
+    font-size: 11.5px;
+    letter-spacing: 0.02em;
   }
   .spec-row {
     display: flex;
@@ -136,7 +136,7 @@ async function main() {
   }
   .spec-idx { color: #DC2626; font-weight: 700; }
   .spec-key { color: #0C0C0E; font-weight: 700; }
-  .spec-val { color: #52525B; }
+  .spec-val { color: #57534E; }
   .cmd-line {
     display: inline-flex;
     align-items: center;
@@ -165,7 +165,7 @@ async function main() {
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.08em;
-    color: #52525B;
+    color: #3F3F46;
     text-transform: uppercase;
   }
   .right-caption .pass { color: #15803D; }
@@ -185,23 +185,23 @@ async function main() {
 </style>
 </head>
 <body>
-  <span class="reg-mark rm-tl">+</span>
-  <span class="reg-mark rm-tr">+</span>
-  <span class="reg-mark rm-bl">+</span>
-  <span class="reg-mark rm-br">+</span>
+  <span class="reg-mark rm-tl" aria-hidden="true">+</span>
+  <span class="reg-mark rm-tr" aria-hidden="true">+</span>
+  <span class="reg-mark rm-bl" aria-hidden="true">+</span>
+  <span class="reg-mark rm-br" aria-hidden="true">+</span>
 
   <div class="left">
     <div class="brand-line">
       ${BRAND_MARK_SVG}
       <span class="brand-name">uiproof</span>
-      <span class="brand-meta">v${UIPROOF_VERSION} · MIT · MCP</span>
+      <span class="brand-meta">v${UIPROOF_VERSION} · MIT · 7-TOOL MCP</span>
     </div>
     <h1>Stop letting Coding Agents lie about UI.</h1>
-    <p class="lead">Local-first interactive visual verification &amp; Post-PixelLeak PR proof gate for Claude Code, Codex &amp; Cursor.</p>
+    <p class="lead">Local-first interactive visual verification, WCAG AA &amp; focus probing, golden baselines, and Post-PixelLeak PR proof gate.</p>
     <div class="spec-list">
-      <div class="spec-row"><span class="spec-idx">01</span><span class="spec-key">INTERACTIVE PROBE</span><span class="spec-val">dx/dy modal · 390px overflow · z-index</span></div>
-      <div class="spec-row"><span class="spec-idx">02</span><span class="spec-key">&lt;400-TOKEN AGENT JSON</span><span class="spec-val">vs 40,000 vision image tokens</span></div>
-      <div class="spec-row"><span class="spec-idx">03</span><span class="spec-key">POST-PIXELLEAK SHIELD</span><span class="spec-val">auto PII redaction · zero uploads</span></div>
+      <div class="spec-row"><span class="spec-idx">01</span><span class="spec-key">12 PROBES</span><span class="spec-val">dx/dy modal · WCAG AA · Tab focus · fonts · --mask</span></div>
+      <div class="spec-row"><span class="spec-idx">02</span><span class="spec-key">LOCAL BASELINES</span><span class="spec-val">SHA-256 golden snapshots · 3-mode Proof Studio</span></div>
+      <div class="spec-row"><span class="spec-idx">03</span><span class="spec-key">POST-PIXELLEAK</span><span class="spec-val">auto PII redaction · private CI action · &lt;400 tok</span></div>
     </div>
     <div class="cmd-line"><span class="cmd-prompt">$</span>npx uiproof diff before.html after.html --steps "click:#open-modal"</div>
   </div>
@@ -209,7 +209,7 @@ async function main() {
   <div class="right">
     <div class="right-caption">
       <span>FIG. 01 · REAL PROOF STRIP</span>
-      <span class="pass">PASS · 7 VERIFIED FIXED</span>
+      <span class="pass">PASS · ${report.totalFixed} VERIFIED FIXED</span>
     </div>
     <div class="preview-well">
       <img src="data:image/png;base64,${proofStripB64}" alt="Real uiproof proof strip" />
@@ -232,7 +232,7 @@ async function main() {
 
   fs.rmSync(tmpOut, { recursive: true, force: true });
 
-  console.log(`\nGenerated real 2026 Gallery Proof-Sheet assets:`);
+  console.log(`\nGenerated real 2026 Gallery Proof-Sheet assets (v${UIPROOF_VERSION}):`);
   console.log(`  - ${proofStripPath}`);
   console.log(`  - ${htmlReportPath}`);
   console.log(`  - ${socialOut}`);

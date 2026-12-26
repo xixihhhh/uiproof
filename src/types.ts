@@ -8,13 +8,49 @@ export interface ViewportSpec {
   deviceScaleFactor?: number;
 }
 
+export interface CookieSpec {
+  name: string;
+  value: string;
+  url?: string;
+  domain?: string;
+  path?: string;
+  httpOnly?: boolean;
+  secure?: boolean;
+  sameSite?: "Strict" | "Lax" | "None";
+  expires?: number;
+}
+
+export interface AuthConfig {
+  cookies?: CookieSpec[];
+  headers?: Record<string, string>;
+  localStorage?: Record<string, string>;
+  storageState?: string;
+}
+
+export interface ProbeFlags {
+  wcagContrast?: boolean;
+  keyboardFocus?: boolean;
+  fontLoad?: boolean;
+}
+
 export type StepAction =
   | { type: "click"; selector: string; waitAfterMs?: number; label?: string }
+  | { type: "dblclick"; selector: string; waitAfterMs?: number; label?: string }
   | { type: "fill"; selector: string; value: string; waitAfterMs?: number; label?: string }
+  | { type: "select"; selector: string; value: string | string[]; waitAfterMs?: number; label?: string }
   | { type: "hover"; selector: string; waitAfterMs?: number; label?: string }
   | { type: "press"; key: string; selector?: string; waitAfterMs?: number; label?: string }
+  | { type: "scroll"; selector?: string; x?: number; y?: number; waitAfterMs?: number; label?: string }
   | { type: "wait"; ms: number; label?: string }
-  | { type: "waitForSelector"; selector: string; timeoutMs?: number; label?: string };
+  | { type: "waitForTimeout"; ms: number; label?: string }
+  | { type: "waitForSelector"; selector: string; timeoutMs?: number; label?: string }
+  | {
+      type: "checkpoint";
+      name: string;
+      label?: string;
+      centerSelectors?: string[];
+      maskSelectors?: string[];
+    };
 
 export type CheckKind =
   | "horizontal-overflow"
@@ -25,11 +61,22 @@ export type CheckKind =
   | "broken-media"
   | "runtime-error"
   | "touch-target-or-overlap"
-  | "stress-regression";
+  | "stress-regression"
+  | "wcag-contrast"
+  | "keyboard-focus"
+  | "font-load";
 
 export type IssueSeverity = "error" | "warning";
 
 export interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface MaskRegion {
+  selector: string;
   x: number;
   y: number;
   width: number;
@@ -47,6 +94,12 @@ export interface ComputedCssSnapshot {
   display?: string;
   width?: string;
   maxWidth?: string;
+  color?: string;
+  backgroundColor?: string;
+  fontSize?: string;
+  fontWeight?: string;
+  fontFamily?: string;
+  outline?: string;
 }
 
 export interface CheckIssue {
@@ -91,6 +144,8 @@ export interface RuntimeLogEntry {
 }
 
 export interface ScenarioCapture {
+  routeName?: string;
+  checkpointName?: string;
   viewport: ViewportSpec;
   theme: ThemeMode;
   stepLabel: string;
@@ -100,6 +155,7 @@ export interface ScenarioCapture {
   issues: CheckIssue[];
   privacy: PrivacyAudit;
   runtimeLogs: RuntimeLogEntry[];
+  maskRegions?: MaskRegion[];
   screenshotPath?: string;
   screenshotBase64?: string;
   durationMs: number;
@@ -110,9 +166,12 @@ export interface CheckOptions {
   viewports?: ViewportSpec[];
   themes?: ThemeMode[];
   steps?: StepAction[];
+  auth?: AuthConfig;
   privacy?: boolean;
   maskCurrency?: boolean;
   redactSelectors?: string[];
+  maskSelectors?: string[];
+  probes?: ProbeFlags;
   stress?: boolean;
   stressSelectors?: string[];
   centerSelectors?: string[];
@@ -122,6 +181,7 @@ export interface CheckOptions {
   timeoutMs?: number;
   clsThreshold?: number;
   centerTolerancePx?: number;
+  baseDir?: string;
 }
 
 export interface CheckReport {
@@ -142,9 +202,12 @@ export interface DiffOptions {
   viewports?: ViewportSpec[];
   themes?: ThemeMode[];
   steps?: StepAction[];
+  auth?: AuthConfig;
   privacy?: boolean;
   maskCurrency?: boolean;
   redactSelectors?: string[];
+  maskSelectors?: string[];
+  probes?: ProbeFlags;
   stress?: boolean;
   stressSelectors?: string[];
   centerSelectors?: string[];
@@ -157,9 +220,12 @@ export interface DiffOptions {
   centerTolerancePx?: number;
   pixelThreshold?: number;
   title?: string;
+  baseDir?: string;
 }
 
 export interface ViewportDiffResult {
+  routeName?: string;
+  checkpointName?: string;
   viewport: ViewportSpec;
   theme: ThemeMode;
   stepLabel: string;
@@ -167,6 +233,7 @@ export interface ViewportDiffResult {
   after: ScenarioCapture;
   diffPixels: number;
   totalPixels: number;
+  maskedPixels?: number;
   diffPercent: number;
   diffImageBase64?: string;
   diffImagePath?: string;
@@ -192,16 +259,169 @@ export interface DiffReport {
   htmlReportPath?: string;
 }
 
+export interface RouteSpec {
+  name: string;
+  path?: string;
+  url?: string;
+  viewports?: ViewportSpec[];
+  themes?: ThemeMode[];
+  steps?: StepAction[];
+  auth?: AuthConfig;
+  centerSelectors?: string[];
+  maskSelectors?: string[];
+  redactSelectors?: string[];
+  probes?: ProbeFlags;
+  stress?: boolean;
+  stressSelectors?: string[];
+}
+
 export interface UiproofConfigFile {
+  baseUrl?: string;
+  auth?: AuthConfig;
   viewports?: ViewportSpec[];
   themes?: ThemeMode[];
   steps?: StepAction[];
   privacy?: boolean;
   maskCurrency?: boolean;
   redactSelectors?: string[];
+  maskSelectors?: string[];
   centerSelectors?: string[];
+  probes?: ProbeFlags;
   stress?: boolean;
   stressSelectors?: string[];
   clsThreshold?: number;
   centerTolerancePx?: number;
+  baselineDir?: string;
+  diffThreshold?: number;
+  routes?: RouteSpec[];
+}
+
+export interface SuiteOptions {
+  configPath?: string;
+  config?: UiproofConfigFile;
+  baseUrl?: string;
+  routeFilter?: string[];
+  privacy?: boolean;
+  maskCurrency?: boolean;
+  maskSelectors?: string[];
+  probes?: ProbeFlags;
+  outDir?: string;
+  saveScreenshots?: boolean;
+  executablePath?: string;
+  timeoutMs?: number;
+}
+
+export interface RouteRunResult {
+  routeName: string;
+  url: string;
+  passed: boolean;
+  errorCount: number;
+  warningCount: number;
+  captures: ScenarioCapture[];
+}
+
+export interface SuiteReport {
+  tool: "uiproof";
+  version: string;
+  timestamp: string;
+  configPath?: string;
+  baseUrl?: string;
+  passed: boolean;
+  routeCount: number;
+  captureCount: number;
+  errorCount: number;
+  warningCount: number;
+  privacySummary: PrivacyAudit;
+  routes: RouteRunResult[];
+  durationMs: number;
+}
+
+export interface BaselineEntry {
+  key: string;
+  routeName?: string;
+  checkpointName?: string;
+  viewport: ViewportSpec;
+  theme: ThemeMode;
+  stepLabel: string;
+  file: string;
+  sha256: string;
+  width: number;
+  height: number;
+  maskSelectors: string[];
+  maskRegions?: MaskRegion[];
+  errorCount: number;
+  privacySummary: string;
+}
+
+export interface BaselineManifest {
+  tool: "uiproof";
+  version: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  target: string;
+  maskSelectors: string[];
+  entries: BaselineEntry[];
+}
+
+export interface BaselineComparisonItem {
+  key: string;
+  routeName?: string;
+  checkpointName?: string;
+  viewport: ViewportSpec;
+  theme: ThemeMode;
+  stepLabel: string;
+  baselineFile: string;
+  baselineSha256: string;
+  currentSha256: string;
+  integrityValid: boolean;
+  diffPixels: number;
+  totalPixels: number;
+  maskedPixels: number;
+  diffPercent: number;
+  threshold: number;
+  visualPassed: boolean;
+  errorCount: number;
+  passed: boolean;
+  diffImagePath?: string;
+  currentScreenshotPath?: string;
+  issues: CheckIssue[];
+}
+
+export interface BaselineCompareReport {
+  tool: "uiproof";
+  version: string;
+  timestamp: string;
+  name: string;
+  baselineDir: string;
+  target: string;
+  threshold: number;
+  passed: boolean;
+  visualPassed: boolean;
+  integrityPassed: boolean;
+  overallDiffPercent: number;
+  totalEntries: number;
+  failedVisualCount: number;
+  errorCount: number;
+  privacySummary: PrivacyAudit;
+  comparisons: BaselineComparisonItem[];
+  missingKeys: string[];
+  extraKeys: string[];
+  proofStripPath?: string;
+  htmlReportPath?: string;
+}
+
+export interface BaselineUpdateReport {
+  tool: "uiproof";
+  version: string;
+  timestamp: string;
+  name: string;
+  baselineDir: string;
+  target: string;
+  totalEntries: number;
+  updatedKeys: string[];
+  unchangedKeys: string[];
+  addedKeys: string[];
+  removedKeys: string[];
+  manifest: BaselineManifest;
 }

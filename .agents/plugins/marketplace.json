@@ -19,8 +19,8 @@
         "authentication": "ON_INSTALL"
       },
       "category": "DevTools",
-      "description": "Local-first interactive visual verification & Post-PixelLeak PR proof gate for Coding Agents (uiproof skill + 4-tool stdio MCP server).",
-      "version": "0.1.1",
+      "description": "Local-first interactive visual verification, WCAG AA / focus probing, golden baselines & Post-PixelLeak PR proof gate for Coding Agents (uiproof skill + 7-tool stdio MCP server).",
+      "version": "0.2.0",
       "skills": ["./skills/uiproof"],
       "mcpServers": {
         "uiproof": {
@@ -28,7 +28,7 @@
           "args": [
             "-y",
             "--package",
-            "https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz",
+            "https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz",
             "uiproof",
             "mcp"
           ]

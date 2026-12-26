@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import type { Browser, Page } from "playwright-core";
+import type { Browser } from "playwright-core";
 import { withBrowser } from "../browser.js";
-import { installClsObserver, runDomProbe } from "../checks/probe.js";
+import { installClsObserver } from "../checks/probe.js";
 import {
   DEFAULT_VIEWPORTS,
   UIPROOF_VERSION,
@@ -10,7 +10,7 @@ import {
   normalizeTargetUrl,
 } from "../config.js";
 import { mergePrivacyAudits } from "../privacy/patterns.js";
-import { applyPrivacyShield } from "../privacy/shield.js";
+import { applyPrivacyShield, restorePrivacyShield } from "../privacy/shield.js";
 import { runStressProbe } from "../stress/stress-probe.js";
 import type {
   CheckIssue,
@@ -22,76 +22,43 @@ import type {
   ThemeMode,
   ViewportSpec,
 } from "../types.js";
+import {
+  collectMaskRegions,
+  createConfiguredContext,
+  executeStep,
+  mergeIssues,
+  runAllProbes,
+} from "./context.js";
 
-async function executeSteps(page: Page, steps: StepAction[], timeoutMs: number): Promise<void> {
-  for (const step of steps) {
-    switch (step.type) {
-      case "click":
-        await page.locator(step.selector).first().click({ timeout: timeoutMs });
-        if (step.waitAfterMs) await page.waitForTimeout(step.waitAfterMs);
-        break;
-      case "fill":
-        await page.locator(step.selector).first().fill(step.value, { timeout: timeoutMs });
-        if (step.waitAfterMs) await page.waitForTimeout(step.waitAfterMs);
-        break;
-      case "hover":
-        await page.locator(step.selector).first().hover({ timeout: timeoutMs });
-        if (step.waitAfterMs) await page.waitForTimeout(step.waitAfterMs);
-        break;
-      case "press":
-        if (step.selector) {
-          await page.locator(step.selector).first().press(step.key, { timeout: timeoutMs });
-        } else {
-          await page.keyboard.press(step.key);
-        }
-        if (step.waitAfterMs) await page.waitForTimeout(step.waitAfterMs);
-        break;
-      case "wait":
-        await page.waitForTimeout(step.ms);
-        break;
-      case "waitForSelector":
-        await page.waitForSelector(step.selector, {
-          state: "visible",
-          timeout: step.timeoutMs ?? timeoutMs,
-        });
-        break;
-    }
-  }
+function sanitizeFilename(input: string): string {
+  return input.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "capture";
 }
 
-function mergeIssues(preIssues: CheckIssue[], postIssues: CheckIssue[]): CheckIssue[] {
-  const byKey = new Map<string, CheckIssue>();
-  // Prefer post-interaction measurements when the same kind+selector fires in both phases
-  for (const issue of preIssues) {
-    byKey.set(`${issue.kind}::${issue.selector}`, issue);
-  }
-  for (const issue of postIssues) {
-    byKey.set(`${issue.kind}::${issue.selector}`, issue);
-  }
-  return Array.from(byKey.values());
-}
-
-export async function runCaptureWithBrowser(
+export async function runCapturesForScenario(
   browser: Browser,
   url: string,
   viewport: ViewportSpec,
   theme: ThemeMode,
   options: CheckOptions,
-  filePrefix?: string
-): Promise<ScenarioCapture> {
-  const started = Date.now();
+  filePrefix?: string,
+  routeName?: string
+): Promise<ScenarioCapture[]> {
   const timeoutMs = options.timeoutMs ?? 15_000;
   const steps = options.steps ?? [];
   const privacyEnabled = options.privacy !== false; // Post-PixelLeak Privacy Shield ON by default!
+  const hasExplicitCheckpoints = steps.some((s) => s.type === "checkpoint");
 
-  const context = await browser.newContext({
-    viewport: { width: viewport.width, height: viewport.height },
-    deviceScaleFactor: viewport.deviceScaleFactor ?? 2,
-    hasTouch: Boolean(viewport.isMobile || viewport.width <= 500),
-    colorScheme: theme,
-  });
+  const context = await createConfiguredContext(
+    browser,
+    viewport,
+    theme,
+    url,
+    options.auth,
+    options.baseDir
+  );
 
   const runtimeLogs: RuntimeLogEntry[] = [];
+  const captures: ScenarioCapture[] = [];
 
   try {
     const page = await context.newPage();
@@ -116,80 +83,186 @@ export async function runCaptureWithBrowser(
       }
     });
 
+    const captureSnapshot = async (params: {
+      startedAt: number;
+      checkpointName?: string;
+      stepLabel: string;
+      preIssues: CheckIssue[];
+      extraCenterSelectors?: string[];
+      extraMaskSelectors?: string[];
+      runFocusInPost: boolean;
+      restorePrivacyAfter: boolean;
+    }): Promise<ScenarioCapture> => {
+      const mergedCenters = [
+        ...(options.centerSelectors ?? []),
+        ...(params.extraCenterSelectors ?? []),
+      ];
+      const mergedMasks = Array.from(
+        new Set([...(options.maskSelectors ?? []), ...(params.extraMaskSelectors ?? [])])
+      );
+
+      const postProbe = await runAllProbes(page, {
+        viewport,
+        centerSelectors: mergedCenters,
+        centerTolerancePx: options.centerTolerancePx,
+        clsThreshold: options.clsThreshold,
+        runtimeLogs,
+        probes: options.probes,
+        includeKeyboardFocus: params.runFocusInPost,
+      });
+
+      const combinedIssues =
+        params.preIssues.length > 0
+          ? mergeIssues(params.preIssues, postProbe.issues)
+          : postProbe.issues;
+
+      if (options.stress) {
+        const stressIssues = await runStressProbe(page, viewport, options.stressSelectors);
+        combinedIssues.push(...stressIssues);
+      }
+
+      const dpr = viewport.deviceScaleFactor ?? 2;
+      const maskRegions = await collectMaskRegions(page, mergedMasks, dpr);
+
+      // Post-PixelLeak Privacy Shield runs BEFORE screenshot rasterization!
+      const privacy = await applyPrivacyShield(page, {
+        enabled: privacyEnabled,
+        maskCurrency: options.maskCurrency,
+        redactSelectors: options.redactSelectors,
+      });
+
+      let screenshotPath: string | undefined;
+      let screenshotBase64: string | undefined;
+
+      if (options.saveScreenshots !== false) {
+        const buf = await page.screenshot({ fullPage: false, type: "png" });
+        screenshotBase64 = buf.toString("base64");
+
+        if (options.outDir) {
+          fs.mkdirSync(options.outDir, { recursive: true });
+          const cpSlug = params.checkpointName ? `-${sanitizeFilename(params.checkpointName)}` : "";
+          const routeSlug = routeName ? `${sanitizeFilename(routeName)}-` : "";
+          const prefixSlug = filePrefix ? `${sanitizeFilename(filePrefix)}-` : "";
+          const safeName = `${prefixSlug}${routeSlug}${sanitizeFilename(viewport.name)}-${theme}${cpSlug}.png`;
+          screenshotPath = path.resolve(options.outDir, safeName);
+          fs.writeFileSync(screenshotPath, buf);
+        }
+      }
+
+      if (params.restorePrivacyAfter && privacyEnabled) {
+        await restorePrivacyShield(page);
+      }
+
+      return {
+        routeName,
+        checkpointName: params.checkpointName,
+        viewport,
+        theme,
+        stepLabel: params.stepLabel,
+        url: page.url() || url,
+        title: postProbe.title,
+        clsScore: postProbe.clsScore,
+        issues: combinedIssues,
+        privacy,
+        runtimeLogs: [...runtimeLogs],
+        maskRegions: maskRegions.length > 0 ? maskRegions : undefined,
+        screenshotPath,
+        screenshotBase64,
+        durationMs: Date.now() - params.startedAt,
+      };
+    };
+
+    const navStarted = Date.now();
     await page.goto(url, { waitUntil: "load", timeout: timeoutMs });
     await page.waitForTimeout(120);
 
-    let preIssues: CheckIssue[] = [];
-    if (steps.length > 0) {
-      // Probe initial state first so pre-interaction issues (e.g. occluded buttons) aren't hidden by a later modal backdrop
-      const preProbe = await runDomProbe(page, {
-        viewport,
-        centerSelectors: options.centerSelectors,
-        centerTolerancePx: options.centerTolerancePx,
-        clsThreshold: options.clsThreshold,
-        runtimeLogs: [],
-      });
-      preIssues = preProbe.issues;
-
-      await executeSteps(page, steps, timeoutMs);
-      await page.waitForTimeout(120);
-    }
-
-    const postProbe = await runDomProbe(page, {
-      viewport,
-      centerSelectors: options.centerSelectors,
-      centerTolerancePx: options.centerTolerancePx,
-      clsThreshold: options.clsThreshold,
-      runtimeLogs,
-    });
-
-    const combinedIssues =
-      steps.length > 0 ? mergeIssues(preIssues, postProbe.issues) : postProbe.issues;
-
-    if (options.stress) {
-      const stressIssues = await runStressProbe(page, viewport, options.stressSelectors);
-      combinedIssues.push(...stressIssues);
-    }
-
-    // Apply Post-PixelLeak Privacy Shield AFTER geometric measurements, BEFORE capturing screenshot!
-    const privacy = await applyPrivacyShield(page, {
-      enabled: privacyEnabled,
-      maskCurrency: options.maskCurrency,
-      redactSelectors: options.redactSelectors,
-    });
-
-    let screenshotPath: string | undefined;
-    let screenshotBase64: string | undefined;
-
-    if (options.saveScreenshots !== false) {
-      const buf = await page.screenshot({ fullPage: false, type: "png" });
-      screenshotBase64 = buf.toString("base64");
-
-      if (options.outDir) {
-        fs.mkdirSync(options.outDir, { recursive: true });
-        const safeName = `${filePrefix ? `${filePrefix}-` : ""}${viewport.name}-${theme}.png`;
-        screenshotPath = path.resolve(options.outDir, safeName);
-        fs.writeFileSync(screenshotPath, buf);
+    if (hasExplicitCheckpoints) {
+      // Multi-checkpoint execution path: run steps sequentially and capture at every checkpoint
+      const executedSoFar: StepAction[] = [];
+      for (let i = 0; i < steps.length; i++) {
+        const step = steps[i]!;
+        if (step.type === "checkpoint") {
+          const moreStepsRemain = i < steps.length - 1;
+          const cpCapture = await captureSnapshot({
+            startedAt: navStarted,
+            checkpointName: step.name,
+            stepLabel: step.label || step.name,
+            preIssues: [],
+            extraCenterSelectors: step.centerSelectors,
+            extraMaskSelectors: step.maskSelectors,
+            runFocusInPost: true,
+            restorePrivacyAfter: moreStepsRemain,
+          });
+          captures.push(cpCapture);
+        } else {
+          await executeStep(page, step, timeoutMs);
+          executedSoFar.push(step);
+        }
       }
+      // If steps existed AFTER the final checkpoint, do not discard them unless user only wanted named checkpoints
+      if (captures.length === 0) {
+        captures.push(
+          await captureSnapshot({
+            startedAt: navStarted,
+            stepLabel: formatStepLabel(executedSoFar),
+            preIssues: [],
+            runFocusInPost: true,
+            restorePrivacyAfter: false,
+          })
+        );
+      }
+    } else {
+      // Single-capture flow (backward-compatible with v0.1.x):
+      // When interactive steps exist, probe initial state first (including keyboard-focus)
+      // so pre-modal occlusion & sticky-header focus issues aren't masked by an open modal backdrop.
+      let preIssues: CheckIssue[] = [];
+      if (steps.length > 0) {
+        const preProbe = await runAllProbes(page, {
+          viewport,
+          centerSelectors: options.centerSelectors,
+          centerTolerancePx: options.centerTolerancePx,
+          clsThreshold: options.clsThreshold,
+          runtimeLogs: [],
+          probes: options.probes,
+          includeKeyboardFocus: true,
+        });
+        preIssues = preProbe.issues;
+
+        for (const step of steps) {
+          if (step.type !== "checkpoint") {
+            await executeStep(page, step, timeoutMs);
+          }
+        }
+        await page.waitForTimeout(120);
+      }
+
+      const cap = await captureSnapshot({
+        startedAt: navStarted,
+        stepLabel: formatStepLabel(steps),
+        preIssues,
+        // Keyboard focus already swept main page before modal opened when steps.length > 0
+        runFocusInPost: steps.length === 0,
+        restorePrivacyAfter: false,
+      });
+      captures.push(cap);
     }
 
-    return {
-      viewport,
-      theme,
-      stepLabel: formatStepLabel(steps),
-      url,
-      title: postProbe.title,
-      clsScore: postProbe.clsScore,
-      issues: combinedIssues,
-      privacy,
-      runtimeLogs,
-      screenshotPath,
-      screenshotBase64,
-      durationMs: Date.now() - started,
-    };
+    return captures;
   } finally {
     await context.close();
   }
+}
+
+export async function runCaptureWithBrowser(
+  browser: Browser,
+  url: string,
+  viewport: ViewportSpec,
+  theme: ThemeMode,
+  options: CheckOptions,
+  filePrefix?: string
+): Promise<ScenarioCapture> {
+  const results = await runCapturesForScenario(browser, url, viewport, theme, options, filePrefix);
+  return results[results.length - 1]!;
 }
 
 export async function runCheckWithBrowser(
@@ -204,8 +277,15 @@ export async function runCheckWithBrowser(
   const captures: ScenarioCapture[] = [];
   for (const theme of themes) {
     for (const viewport of viewports) {
-      const cap = await runCaptureWithBrowser(browser, url, viewport, theme, options, filePrefix);
-      captures.push(cap);
+      const scenarioCaptures = await runCapturesForScenario(
+        browser,
+        url,
+        viewport,
+        theme,
+        options,
+        filePrefix
+      );
+      captures.push(...scenarioCaptures);
     }
   }
 

@@ -4,13 +4,13 @@
 
 **别再让 Coding Agent 骗你「弹窗已经居中了」——也别再把内部截图泄露到公开仓库（Post-PixelLeak）。**
 
-面向 **Claude Code**、**Codex**、**Cursor** 的本地优先交互式视觉验收与 PR 证据门禁工具。
+面向 **Claude Code**、**Codex**、**Cursor** 的本地优先交互式视觉验收、WCAG 2.1 AA / 键盘焦点探测、本地黄金基线与 PR 证据门禁工具。
 
 [![CI](https://github.com/xixihhhh/uiproof/actions/workflows/ci.yml/badge.svg)](https://github.com/xixihhhh/uiproof/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/xixihhhh/uiproof?display_name=tag)](https://github.com/xixihhhh/uiproof/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-15803D.svg)](LICENSE)
 
-[在线交互对比报告 Demo](https://xixihhhh.github.io/uiproof/assets/demo-report.html) · [项目官网](https://xixihhhh.github.io/uiproof/) · [English README](README.md) · [安全策略](SECURITY.md)
+[在线 3 模式交互对比工作室](https://xixihhhh.github.io/uiproof/assets/demo-report.html) · [项目官网](https://xixihhhh.github.io/uiproof/) · [English README](README.md) · [安全策略](SECURITY.md)
 
 </div>
 
@@ -20,86 +20,92 @@
 
 <p align="center">
   <a href="https://xixihhhh.github.io/uiproof/assets/demo-report.html">
-    <img src="docs/assets/proof-strip.png" alt="uiproof 真实生成的 Before/After/Diff 对比长图，标注弹窗偏移、z-index 遮挡、390px 溢出并自动打码 PII" width="100%" />
+    <img src="docs/assets/proof-strip.png" alt="uiproof 真实生成的 Before/After/Diff 对比长图，标注弹窗偏移、z-index 遮挡、390px 溢出、WCAG 对比度与吸顶焦点遮挡，并自动打码 PII" width="100%" />
   </a>
 </p>
 
-> **[点击体验完整离线交互对比报告 →](https://xixihhhh.github.io/uiproof/assets/demo-report.html)**（内置左右滑动对比滑块、Pixel Diff 热力图、几何指标明细与隐私脱敏审计，零外部 CDN 依赖）。
+> **[点击体验 3 模式离线交互对比工作室 →](https://xixihhhh.github.io/uiproof/assets/demo-report.html)**（内置 **Swipe 滑动对比** | **Onion-Skin 洋葱皮叠透** | **Side-by-Side 并排**，点击 Finding 列表可在画面直接框选高亮定位，一键复制 `<400` Token Agent 修复提示词，零外部 CDN 依赖）。
 
 ---
 
-## 为什么需要 `uiproof`？
+## `v0.2.0` 六大核心能力
 
-1. **Coding Agent 经常对 UI 效果「睁眼说瞎话」**：Tailwind `translate` 与 Framer Motion `transform` 冲突把弹窗挤偏 `+230px`、抽屉被 `overflow: hidden` 裁切、390px 手机端横向溢出、透明遮罩挡住按钮点不动——Agent 看完代码却自信汇报「UI 已居中且完美适配」。
-2. **传统截图给大模型看太贵、还漏掉不可见 Bug**：每轮塞多张截图动辄消耗 40,000+ Token，而且大模型肉眼根本看不出透明层的 `z-index` 指针遮挡。`uiproof` 用真实浏览器几何探测输出 **`<400` Token 的结构化修复指令**，让 Agent 一轮定位并修完。
-3. **Post-PixelLeak 隐私护盾（默认强制开启）**：2026 年 9 月 PixelLeak 事件暴露了大量 Agent 上传 PR 截图导致企业内部数据泄露的风险。`uiproof` 坚持 **100% 本地优先、零云端上传**，并在截图渲染前自动把 DOM 中的邮箱、手机号、API Key（`sk-*`、`ghp_*`、`AKIA*`）、JWT、密码框和 `[data-private]` 替换为不透明脱敏色块，从像素根源杜绝泄露。
-
----
-
-## 横向对比
-
-| 能力 | **uiproof** | `renderlint` | `proofshot` | Percy / Chromatic |
-| :--- | :---: | :---: | :---: | :---: |
-| **真实交互探测**（点击弹窗/填表/悬停后再测几何坐标） | ✅ **支持** | ❌ 仅静态页 | ⚠️ 停更 | ⚠️ 需手写 Story |
-| **弹窗居中偏移 `dx/dy` + `translate/transform` 冲突诊断** | ✅ **支持** | ❌ 无 | ❌ 无 | ❌ 无 |
-| **Z-Index / 透明遮罩点击遮挡检测（`elementsFromPoint`）** | ✅ **支持** | ❌ 无 | ❌ 无 | ❌ 无 |
-| **Post-PixelLeak 隐私自动脱敏（邮箱/密钥/JWT/手机）** | ✅ **默认开启** | ❌ 无 | ❌ 无 | ❌ 云端上传 |
-| **100% 本地优先（零第三方图床上传）** | ✅ **强保证** | ✅ 是 | ❌ 传公开仓 | ❌ SaaS 云服务 |
-| **`<400` Token 低消耗 Agent 修复输出** | ✅ **内置** | ❌ 无 | ❌ 无 | ❌ 无 |
-| **Retina 级 Before/After/Diff 证据长图 + 离线滑块 HTML 报告** | ✅ **一条命令** | ❌ 无 | ❌ 原始截图 | ❌ 托管网页 |
-| **内置 stdio MCP Server（4 个工具）** | ✅ **`uiproof mcp`** | ❌ 无 | ❌ 无 | ❌ 无 |
+1. **多路由多检查点声明式套件引擎（`uiproof suite`）**：支持在 `uiproof.config.json` 中注入登录态（`cookies`、`headers`、`localStorage`、`storageState`），并运行完整交互 DSL（`click`、`dblclick`、`fill`、`select`、`hover`、`press`、`scroll`、`waitForSelector`、`waitForTimeout` 与命名 `checkpoint` 截屏验收）。
+2. **4 项真实 Chromium 深度前端探测**：
+   - **WCAG 2.1 AA 颜色对比度探测（`wcag-contrast`）**：逐层 Alpha 合成祖先真实背景色，精准报出正文 `<4.5:1` / 大字号 `<3.0:1` 的精确 `#HEX` 与对比度比值。
+   - **真实键盘 Tab 焦点与吸顶遮挡探测（`keyboard-focus`）**：发送真实 `Tab` / `Shift+Tab` 按键，抓出被抹掉的 `:focus-visible` 焦点环及被 `sticky`/`fixed` 顶栏遮挡的焦点控件（WCAG 2.4.11）。
+   - **字体加载与回退探测（`font-load`）**：检查 `document.fonts` 中加载失败或缺失的 `@font-face` 字重。
+   - **动态区域遮罩（`--mask "<css-selector>"`）**：像素对比时自动排除实时时钟、头像、动态计数器区域，CI 永不误报抖动。
+3. **本地黄金基线快照管理（`uiproof baseline save|compare|update`）**：本地 `.uiproof/baselines/<name>/` 存档 + SHA-256 完整性清单 + `--threshold` 与 `--mask`，零 SaaS 成本替代 Percy / Chromatic。
+4. **2026 离线 3 模式交互对比工作室（`report.html`）**：Warm Alabaster 纸感白 + Pure Obsidian 暗黑切换，支持 **Swipe Slider** / **Onion-Skin Blend** / **Side-by-Side**、Checkpoint/视口切换、点击问题高亮画布坐标、一键复制 `<400` Token 修复提示词。
+5. **Post-PixelLeak 安全 PR Markdown（`uiproof pr-markdown`）+ 可复用 GitHub Action（`action.yml`）**：生成纯文本表格 `PR_PROOF.md`，并通过 `uses: xixihhhh/uiproof@v0.2.0` 仅上传私有工作流 Artifact，绝不外传公开图床。
+6. **原生 7 工具 Stdio MCP Server（`uiproof mcp`）**：在原有 4 个工具基础上新增 `uiproof_audit_a11y`、`uiproof_baseline_compare`、`uiproof_run_suite`。
 
 ---
 
 ## 10 秒快速上手
 
-无需强制下载 300MB Playwright 浏览器——自动复用本机已安装的 Chrome / Edge / Chromium（macOS 自动附带 `--use-mock-keychain`，不弹钥匙串弹窗）。
+自动复用本机 Chrome / Edge / Chromium（macOS 自动附带 `--use-mock-keychain` 不弹钥匙串弹窗）：
 
 ```bash
-# 直接运行
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz \
+# 直接通过 GitHub Release 压缩包运行
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz \
   uiproof check http://localhost:3000 \
   --steps "click:#open-upgrade-modal" \
   --format agent
 ```
 
-或在本地跑内置的 3 大典型 Bug 演示应用：
+或在本地体验内置的 5 大典型 Bug 演示应用：
 
 ```bash
 git clone https://github.com/xixihhhh/uiproof.git && cd uiproof
 npm install && npm run build
 
-# 1. 检测修复前页面（<400 Token 精准抓出 3 类 Bug，退出码 1）
+# 1. 检测修复前页面（<400 Token 抓出弹窗偏移、点击遮挡、390px 溢出、WCAG 对比度、吸顶焦点遮挡）
 node dist/cli.js check examples/demo-app/before-broken.html \
   --config examples/demo-app/uiproof.config.json \
   --format agent
 
-# 2. 生成 Before/After/Diff 证据长图 + 离线交互滑块报告
+# 2. 生成 Before/After/Diff 证据长图 + 3 模式交互工作室 + PR_PROOF.md
 node dist/cli.js diff \
   examples/demo-app/before-broken.html \
   examples/demo-app/after-fixed.html \
   --config examples/demo-app/uiproof.config.json \
   --out .uiproof
+node dist/cli.js pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR_PROOF.md
+
+# 3. 运行多检查点声明式套件 & 本地黄金基线
+node dist/cli.js suite examples/demo-app/uiproof.config.json --out .uiproof/suite
+node dist/cli.js baseline save billing examples/demo-app/after-fixed.html --steps "click:#open-upgrade-modal"
+node dist/cli.js baseline compare billing examples/demo-app/after-fixed.html --steps "click:#open-upgrade-modal" --threshold 0.5
 ```
 
 ---
 
-## 8 项确定性几何与运行时检测
+## 在 GitHub Actions 中使用（`action.yml`）
 
-1. **横向溢出（Horizontal Overflow）**：检测桌面 `1440×900` 与移动 `390×844` 下 `scrollWidth > clientWidth`，定位具体越界元素选择器与溢出像素。
-2. **弹窗居中与视口裁切（Modal Centering）**：自动扫描 `[role="dialog"]`、`dialog[open]`、`[aria-modal="true"]`，精确计算 `dx/dy` 偏移、四边裁切像素，并识别 **Tailwind `translate` 与 CSS `transform` 冲突**。
-3. **Overflow-Hidden 裁切**：抓出被祖先节点 `overflow: hidden | clip` 意外截断的按钮、输入框或标题。
-4. **Z-Index / 指针遮挡（Pointer Occlusion）**：对可视交互控件中心点调用 `document.elementsFromPoint`，秒抓透明遮罩或层级错乱导致的「看得到点不动」。
-5. **CLS 累计布局偏移**：通过 `PerformanceObserver` 记录真实加载与交互期间的 `layout-shift` 分值。
-6. **坏图与运行时报错**：捕获 `naturalWidth === 0` 破损图片、未捕获异常 `pageerror`、`console.error` 及 HTTP 4xx/5xx。
-7. **移动端小触控热区 & 文本重叠**：标记 `< 32px` 难点击控件以及同级文本节点碰撞重叠。
-8. **极端数据压力测试（`--stress`）**：无损注入超长中英文姓名、不可折行长邮箱、`$9,999,999,999.99` 极端金额探测布局抗压性，测完自动还原 DOM。
+```yaml
+name: UI Proof Gate
+on: [pull_request]
+jobs:
+  uiproof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: xixihhhh/uiproof@v0.2.0
+        with:
+          mode: diff
+          before: examples/demo-app/before-broken.html
+          after: examples/demo-app/after-fixed.html
+          steps: "click:#open-upgrade-modal"
+          mask: ".live-clock"
+          out-dir: .uiproof
+          artifact-name: uiproof-proof-artifacts
+```
 
 ---
 
-## 接入 Claude Code / Codex / Cursor（MCP + Skill）
-
-在 MCP 配置中加入：
+## 接入 Claude Code / Codex / Cursor（7 工具 MCP + Skill）
 
 ```json
 {
@@ -109,7 +115,7 @@ node dist/cli.js diff \
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.1.1/uiproof-0.1.1.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.2.0/uiproof-0.2.0.tgz",
         "uiproof",
         "mcp"
       ]
@@ -118,9 +124,7 @@ node dist/cli.js diff \
 }
 ```
 
-内置 4 个工具：`uiproof_check`、`uiproof_diff`、`uiproof_probe_interaction`、`uiproof_stress_test`。同时仓库已自带 [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json)、[`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json) 与 [`skills/uiproof/SKILL.md`](skills/uiproof/SKILL.md)。
-
-安全 PR 附带证据指南：`npx uiproof pr-guide`。
+内置 7 个工具：`uiproof_check`、`uiproof_diff`、`uiproof_probe_interaction`、`uiproof_stress_test`、`uiproof_audit_a11y`、`uiproof_baseline_compare`、`uiproof_run_suite`。
 
 ---
 

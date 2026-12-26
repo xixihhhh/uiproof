@@ -19,6 +19,8 @@ const PRIVACY_SHIELD_SCRIPT = `(({ shouldMaskCurrency, customSelectors }) => {
     "explicit-selector": 0,
   };
 
+  const restoreOps = [];
+
   if (!document.getElementById("uiproof-privacy-style")) {
     const style = document.createElement("style");
     style.id = "uiproof-privacy-style";
@@ -62,11 +64,15 @@ const PRIVACY_SHIELD_SCRIPT = `(({ shouldMaskCurrency, customSelectors }) => {
   for (const sel of allSelectors) {
     try {
       for (const el of document.querySelectorAll(sel)) {
-        if (maskedElements.has(el)) continue;
+        if (maskedElements.has(el) || el.hasAttribute("data-uiproof-redacted")) continue;
         maskedElements.add(el);
         el.classList.add("uiproof-redacted-block");
         el.setAttribute("data-uiproof-redacted", "explicit-selector");
         countsMap["explicit-selector"] += 1;
+        restoreOps.push(() => {
+          el.classList.remove("uiproof-redacted-block");
+          el.removeAttribute("data-uiproof-redacted");
+        });
       }
     } catch (_) {}
   }
@@ -105,13 +111,19 @@ const PRIVACY_SHIELD_SCRIPT = `(({ shouldMaskCurrency, customSelectors }) => {
   for (const el of document.querySelectorAll("input, textarea")) {
     if (el.closest("[data-uiproof-redacted]")) continue;
     if (el.tagName === "INPUT" && el.type === "password") {
+      const origVal = el.value;
       el.value = "••••••••••••";
       el.setAttribute("data-uiproof-redacted", "password");
       countsMap.password += 1;
+      restoreOps.push(() => {
+        el.value = origVal;
+        el.removeAttribute("data-uiproof-redacted");
+      });
       continue;
     }
     let val = el.value;
     if (!val) continue;
+    const origVal = val;
     let changed = false;
     for (const def of patternDefs) {
       const rx = new RegExp(def.regex.source, def.regex.flags);
@@ -124,6 +136,10 @@ const PRIVACY_SHIELD_SCRIPT = `(({ shouldMaskCurrency, customSelectors }) => {
     if (changed) {
       el.value = val;
       el.setAttribute("data-uiproof-redacted", "input");
+      restoreOps.push(() => {
+        el.value = origVal;
+        el.removeAttribute("data-uiproof-redacted");
+      });
     }
   }
 
@@ -169,21 +185,49 @@ const PRIVACY_SHIELD_SCRIPT = `(({ shouldMaskCurrency, customSelectors }) => {
       }
     }
 
+    const parent = textNode.parentNode;
+    if (!parent) continue;
+    const insertedNodes = [];
     const frag = document.createDocumentFragment();
     let lastIdx = 0;
     for (const h of nonOverlapping) {
-      if (h.start > lastIdx) frag.appendChild(document.createTextNode(raw.slice(lastIdx, h.start)));
+      if (h.start > lastIdx) {
+        const tn = document.createTextNode(raw.slice(lastIdx, h.start));
+        insertedNodes.push(tn);
+        frag.appendChild(tn);
+      }
       const span = document.createElement("span");
       span.className = "uiproof-redacted-token";
       span.setAttribute("data-uiproof-redacted", h.category);
       span.textContent = h.mask;
+      insertedNodes.push(span);
       frag.appendChild(span);
       countsMap[h.category] += 1;
       lastIdx = h.end;
     }
-    if (lastIdx < raw.length) frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
-    if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+    if (lastIdx < raw.length) {
+      const tn = document.createTextNode(raw.slice(lastIdx));
+      insertedNodes.push(tn);
+      frag.appendChild(tn);
+    }
+    parent.replaceChild(frag, textNode);
+    restoreOps.push(() => {
+      if (insertedNodes.length > 0 && insertedNodes[0].parentNode) {
+        const p = insertedNodes[0].parentNode;
+        p.insertBefore(textNode, insertedNodes[0]);
+        for (const n of insertedNodes) {
+          if (n.parentNode === p) p.removeChild(n);
+        }
+      }
+    });
   }
+
+  window.__uiproofRestorePrivacy = () => {
+    for (let i = restoreOps.length - 1; i >= 0; i--) {
+      try { restoreOps[i](); } catch (_) {}
+    }
+    window.__uiproofRestorePrivacy = null;
+  };
 
   return countsMap;
 })`;
@@ -210,4 +254,16 @@ export async function applyPrivacyShield(
   )) as Partial<Record<PrivacyCategory, number>>;
 
   return buildPrivacyAudit(true, counts);
+}
+
+/**
+ * Restores DOM mutations made by Privacy Shield between checkpoints so subsequent
+ * interactive steps and probes operate on the clean original page.
+ */
+export async function restorePrivacyShield(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const fn = (window as unknown as { __uiproofRestorePrivacy?: (() => void) | null })
+      .__uiproofRestorePrivacy;
+    if (typeof fn === "function") fn();
+  });
 }

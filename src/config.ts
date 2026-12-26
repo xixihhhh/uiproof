@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { StepAction, ThemeMode, UiproofConfigFile, ViewportSpec } from "./types.js";
 
-export const UIPROOF_VERSION = "0.1.1";
+export const UIPROOF_VERSION = "0.2.0";
 
 export const DEFAULT_VIEWPORTS: ViewportSpec[] = [
   { name: "desktop", width: 1440, height: 900, isMobile: false, deviceScaleFactor: 2 },
@@ -28,6 +28,21 @@ export function normalizeTargetUrl(target: string, cwd = process.cwd()): string 
     throw new Error(`Target file not found: ${absPath}`);
   }
   return pathToFileURL(absPath).href;
+}
+
+export function resolveRouteTarget(
+  routePathOrUrl: string,
+  baseUrl?: string,
+  baseDir = process.cwd()
+): string {
+  const trimmed = routePathOrUrl.trim();
+  if (/^https?:\/\//i.test(trimmed) || /^file:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (baseUrl && /^https?:\/\//i.test(baseUrl.trim())) {
+    return new URL(trimmed, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`).href;
+  }
+  return normalizeTargetUrl(trimmed, baseDir);
 }
 
 export function parseViewportsOption(input?: string): ViewportSpec[] {
@@ -76,14 +91,31 @@ export function parseThemesOption(input?: string): ThemeMode[] {
   return out.length > 0 ? out : ["light"];
 }
 
+export function parseMaskOption(raw?: string | string[]): string[] {
+  if (!raw) return [];
+  const list = Array.isArray(raw) ? raw : [raw];
+  return Array.from(
+    new Set(
+      list
+        .flatMap((entry) => entry.split(","))
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 /**
  * Parses compact CLI step strings such as:
  *   "click:#open-modal"
+ *   "dblclick:.row"
  *   "fill:#email=test@example.com"
+ *   "select:#plan=enterprise"
  *   "hover:.menu-trigger"
  *   "press:Escape"
- *   "wait:300"
+ *   "scroll:0,400" or "scroll:.container:0,200"
+ *   "wait:300" / "waitForTimeout:300"
  *   "waitFor:[role='dialog']"
+ *   "checkpoint:modal-open"
  * Multiple steps can be passed via repeated flags or separated by ";;".
  */
 export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
@@ -95,7 +127,6 @@ export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
 
   const steps: StepAction[] = [];
   for (const item of items) {
-    // Allow inline JSON array or object for advanced callers
     if (item.startsWith("[") || item.startsWith("{")) {
       const parsed = JSON.parse(item) as StepAction | StepAction[];
       if (Array.isArray(parsed)) {
@@ -108,7 +139,6 @@ export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
 
     const colonIdx = item.indexOf(":");
     if (colonIdx === -1) {
-      // Shorthand: bare selector implies click
       steps.push({ type: "click", selector: item, waitAfterMs: 200 });
       continue;
     }
@@ -118,6 +148,9 @@ export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
     switch (verb) {
       case "click":
         steps.push({ type: "click", selector: rest, waitAfterMs: 250 });
+        break;
+      case "dblclick":
+        steps.push({ type: "dblclick", selector: rest, waitAfterMs: 200 });
         break;
       case "hover":
         steps.push({ type: "hover", selector: rest, waitAfterMs: 150 });
@@ -135,9 +168,40 @@ export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
         });
         break;
       }
+      case "select": {
+        const eqIdx = rest.indexOf("=");
+        if (eqIdx === -1) {
+          throw new Error(`Invalid select step "${item}". Expected "select:<selector>=<value>".`);
+        }
+        steps.push({
+          type: "select",
+          selector: rest.slice(0, eqIdx).trim(),
+          value: rest.slice(eqIdx + 1).trim(),
+          waitAfterMs: 150,
+        });
+        break;
+      }
       case "press":
         steps.push({ type: "press", key: rest, waitAfterMs: 150 });
         break;
+      case "scroll": {
+        // Supports "scroll:0,400", "scroll:400", or "scroll:.panel:0,400"
+        let selector: string | undefined;
+        let coords = rest;
+        const lastColon = rest.lastIndexOf(":");
+        if (lastColon !== -1 && /^-?\d+(?:,-?\d+)?$/.test(rest.slice(lastColon + 1).trim())) {
+          selector = rest.slice(0, lastColon).trim() || undefined;
+          coords = rest.slice(lastColon + 1).trim();
+        }
+        const parts = coords.split(",").map((p) => Number(p.trim()));
+        if (parts.some((n) => !Number.isFinite(n))) {
+          throw new Error(`Invalid scroll step "${item}". Expected "scroll:<x>,<y>" or "scroll:<y>".`);
+        }
+        const x = parts.length >= 2 ? parts[0]! : 0;
+        const y = parts.length >= 2 ? parts[1]! : parts[0]!;
+        steps.push({ type: "scroll", selector, x, y, waitAfterMs: 150 });
+        break;
+      }
       case "wait": {
         const ms = Number(rest);
         if (!Number.isFinite(ms) || ms < 0) {
@@ -146,13 +210,27 @@ export function parseStepsOption(rawSteps?: string | string[]): StepAction[] {
         steps.push({ type: "wait", ms });
         break;
       }
+      case "waitfortimeout": {
+        const ms = Number(rest);
+        if (!Number.isFinite(ms) || ms < 0) {
+          throw new Error(`Invalid waitForTimeout duration in "${item}".`);
+        }
+        steps.push({ type: "waitForTimeout", ms });
+        break;
+      }
       case "waitfor":
       case "waitforselector":
         steps.push({ type: "waitForSelector", selector: rest, timeoutMs: 5000 });
         break;
+      case "checkpoint":
+        if (!rest) {
+          throw new Error(`Invalid checkpoint step "${item}". Expected "checkpoint:<name>".`);
+        }
+        steps.push({ type: "checkpoint", name: rest });
+        break;
       default:
         throw new Error(
-          `Unknown step action "${verb}" in "${item}". Supported: click, fill, hover, press, wait, waitFor.`
+          `Unknown step action "${verb}" in "${item}". Supported: click, dblclick, fill, select, hover, press, scroll, wait, waitForTimeout, waitForSelector, checkpoint.`
         );
     }
   }
@@ -173,6 +251,15 @@ export function loadConfigFile(configPath?: string, cwd = process.cwd()): Uiproo
   return null;
 }
 
+export function resolveConfigFilePath(configPath?: string, cwd = process.cwd()): string | undefined {
+  const candidate = configPath
+    ? path.isAbsolute(configPath)
+      ? configPath
+      : path.resolve(cwd, configPath)
+    : path.resolve(cwd, "uiproof.config.json");
+  return fs.existsSync(candidate) ? candidate : undefined;
+}
+
 export function formatStepLabel(steps: StepAction[]): string {
   if (!steps.length) return "initial";
   return steps
@@ -181,16 +268,25 @@ export function formatStepLabel(steps: StepAction[]): string {
       switch (s.type) {
         case "click":
           return `click ${s.selector}`;
+        case "dblclick":
+          return `dblclick ${s.selector}`;
         case "fill":
           return `fill ${s.selector}`;
+        case "select":
+          return `select ${s.selector}`;
         case "hover":
           return `hover ${s.selector}`;
         case "press":
           return `press ${s.key}`;
+        case "scroll":
+          return `scroll ${s.selector ? `${s.selector} ` : ""}(${s.x ?? 0},${s.y ?? 0})`;
         case "wait":
+        case "waitForTimeout":
           return `wait ${s.ms}ms`;
         case "waitForSelector":
           return `waitFor ${s.selector}`;
+        case "checkpoint":
+          return `checkpoint ${s.name}`;
       }
     })
     .join(" → ");

@@ -19,8 +19,8 @@ afterAll(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe("real Chromium E2E against examples/demo-app", () => {
-  it("catches all 3 real UI bugs on before-broken.html and redacts PII before capture", async () => {
+describe("real Chromium E2E against examples/demo-app & deep frontend probes", () => {
+  it("catches all 5 real UI & a11y bugs on before-broken.html and redacts PII before capture", async () => {
     const report = await runCheck({
       target: BEFORE_HTML,
       viewports: DEMO_CFG.viewports,
@@ -32,7 +32,7 @@ describe("real Chromium E2E against examples/demo-app", () => {
     });
 
     expect(report.passed).toBe(false);
-    expect(report.errorCount).toBeGreaterThanOrEqual(3);
+    expect(report.errorCount).toBeGreaterThanOrEqual(8);
 
     const allIssues = report.captures.flatMap((c) => c.issues);
     const kinds = new Set(allIssues.map((i) => i.kind));
@@ -57,6 +57,27 @@ describe("real Chromium E2E against examples/demo-app", () => {
     expect(overflowIssue?.selector).toBe("#usage-metrics-card");
     expect(Number(overflowIssue?.metrics?.overflowPx)).toBeGreaterThan(100);
 
+    // Bug 4: WCAG 2.1 AA low-contrast caption (#A8B3C2 on #FFFFFF)
+    expect(kinds.has("wcag-contrast")).toBe(true);
+    const wcagIssue = allIssues.find((i) => i.kind === "wcag-contrast");
+    expect(wcagIssue?.selector).toBe("#renewal-disclaimer");
+    expect(Number(wcagIssue?.metrics?.ratio)).toBeLessThan(4.5);
+    expect(wcagIssue?.metrics?.fgHex).toBe("#A8B3C2");
+    expect(wcagIssue?.metrics?.bgHex).toBe("#FFFFFF");
+
+    // Bug 5: Real keyboard Tab focus (both missing :focus-visible AND sticky header occlusion!)
+    expect(kinds.has("keyboard-focus")).toBe(true);
+    const stickyIssue = allIssues.find(
+      (i) => i.kind === "keyboard-focus" && i.metrics?.focusIssueType === "sticky-occlusion"
+    );
+    expect(stickyIssue?.selector).toBe("#open-upgrade-modal");
+    expect(stickyIssue?.metrics?.occludedByHeader).toBe("header.topbar");
+
+    const missingRingIssue = allIssues.find(
+      (i) => i.kind === "keyboard-focus" && i.metrics?.focusIssueType === "missing-indicator"
+    );
+    expect(missingRingIssue).toBeTruthy();
+
     // Post-PixelLeak Privacy Shield redaction audit
     expect(report.privacySummary.enabled).toBe(true);
     expect(report.privacySummary.totalRedacted).toBeGreaterThanOrEqual(6);
@@ -65,14 +86,14 @@ describe("real Chromium E2E against examples/demo-app", () => {
     expect(cats.has("api-key")).toBe(true);
     expect(cats.has("phone")).toBe(true);
 
-    // Low-token agent output includes all 3 bug kinds
+    // Low-token agent output includes distinct bug kinds within budget
     const agentText = formatCheckForAgent(report);
     expect(agentText).toContain("[modal-centering]");
     expect(agentText).toContain("[pointer-occlusion]");
-    expect(agentText).toContain("[horizontal-overflow]");
+    expect(agentText).toContain("[wcag-contrast]");
   });
 
-  it("passes 100% of geometric & runtime checks on after-fixed.html while keeping PII redacted", async () => {
+  it("passes 100% of geometric, WCAG AA, keyboard-focus & runtime checks on after-fixed.html", async () => {
     const report = await runCheck({
       target: AFTER_HTML,
       viewports: DEMO_CFG.viewports,
@@ -89,7 +110,7 @@ describe("real Chromium E2E against examples/demo-app", () => {
     expect(report.privacySummary.totalRedacted).toBeGreaterThanOrEqual(6);
   });
 
-  it("generates real Retina proof-strip.png and offline interactive report.html via runDiff", async () => {
+  it("generates Retina proof-strip.png and 3-mode offline Proof Studio HTML via runDiff", async () => {
     const diffOut = path.join(tmpDir, "diff-out");
     const diff = await runDiff({
       before: BEFORE_HTML,
@@ -102,7 +123,7 @@ describe("real Chromium E2E against examples/demo-app", () => {
     });
 
     expect(diff.passed).toBe(true);
-    expect(diff.totalFixed).toBeGreaterThanOrEqual(4);
+    expect(diff.totalFixed).toBeGreaterThanOrEqual(10);
     expect(diff.totalRemaining).toBe(0);
     expect(diff.totalNew).toBe(0);
     expect(diff.overallDiffPercent).toBeGreaterThan(1);
@@ -115,10 +136,16 @@ describe("real Chromium E2E against examples/demo-app", () => {
       true
     );
 
-    // Verify offline interactive HTML report is self-contained & contains swipe slider + privacy badge
+    // Verify 2026 Offline Interactive Proof Studio contains all 3 modes + clickable highlighting + 1-click prompt
     expect(diff.htmlReportPath).toBeTruthy();
     const html = fs.readFileSync(diff.htmlReportPath!, "utf8");
-    expect(html).toContain("swipe-range");
+    expect(html).toContain("Swipe Slider");
+    expect(html).toContain("Onion-Skin Blend");
+    expect(html).toContain("Side-by-Side");
+    expect(html).toContain("onion-range");
+    expect(html).toContain("finding-row is-clickable");
+    expect(html).toContain("copy-agent-top-btn");
+    expect(html).toContain("Copy Agent Fix Prompt");
     expect(html).toContain("Redacted");
     expect(html).not.toContain("https://cdn.");
     expect(html).not.toContain("elena.vance@acme-corp.internal");
@@ -134,8 +161,99 @@ describe("real Chromium E2E against examples/demo-app", () => {
       saveScreenshots: false,
     });
 
-    // After-fixed should remain error-free even when stress probe runs
     expect(report.errorCount).toBe(0);
     expect(report.captures).toHaveLength(1);
+  });
+
+  it("detects failed @font-face declarations in real Chromium via font-load probe", async () => {
+    const brokenFontHtml = path.join(tmpDir, "broken-font.html");
+    fs.writeFileSync(
+      brokenFontHtml,
+      `<!doctype html><html><head><style>
+        @font-face {
+          font-family: "MissingDisplayFont";
+          src: url("file:///nonexistent-uiproof-font-404.woff2") format("woff2");
+        }
+        body { font-family: "MissingDisplayFont", sans-serif; color: #0C0C0E; background: #F7F6F2; padding: 24px; }
+      </style></head><body><h1>Headline using broken webfont</h1></body></html>`,
+      "utf8"
+    );
+
+    const report = await runCheck({
+      target: brokenFontHtml,
+      viewports: [{ name: "desktop", width: 1280, height: 720 }],
+      privacy: true,
+      saveScreenshots: false,
+    });
+
+    expect(report.passed).toBe(false);
+    const fontIssue = report.captures[0]!.issues.find((i) => i.kind === "font-load");
+    expect(fontIssue).toBeTruthy();
+    expect(fontIssue?.metrics?.failedFamily).toBe("MissingDisplayFont");
+  });
+
+  it("alpha-composites translucent nested DOM backgrounds in real Chromium WCAG probe", async () => {
+    const alphaHtml = path.join(tmpDir, "alpha-contrast.html");
+    fs.writeFileSync(
+      alphaHtml,
+      `<!doctype html><html><head><style>
+        body { background: #111113; margin: 0; padding: 32px; font-family: sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.2); padding: 24px; }
+        #alpha-bad { color: rgba(255, 255, 255, 0.35); font-size: 14px; }
+        #alpha-good { color: #FAFAFA; font-size: 14px; }
+      </style></head><body>
+        <div class="glass">
+          <p id="alpha-bad">Too translucent on glass surface</p>
+          <p id="alpha-good">High contrast white text on dark glass</p>
+        </div>
+      </body></html>`,
+      "utf8"
+    );
+
+    const report = await runCheck({
+      target: alphaHtml,
+      viewports: [{ name: "desktop", width: 1280, height: 720 }],
+      probes: { wcagContrast: true, keyboardFocus: false, fontLoad: false },
+      privacy: true,
+      saveScreenshots: false,
+    });
+
+    const wcagIssues = report.captures[0]!.issues.filter((i) => i.kind === "wcag-contrast");
+    expect(wcagIssues.some((i) => i.selector === "#alpha-bad")).toBe(true);
+    expect(wcagIssues.some((i) => i.selector === "#alpha-good")).toBe(false);
+  });
+
+  it("masks volatile dynamic elements via --mask so live clocks never cause diff flakes", async () => {
+    const t1 = path.join(tmpDir, "clock-1.html");
+    const t2 = path.join(tmpDir, "clock-2.html");
+    const makeClockPage = (timeStr: string) => `<!doctype html><html><head><style>
+      body { font-family: sans-serif; background: #F7F6F2; color: #0C0C0E; padding: 32px; }
+      .live-clock { display: inline-block; padding: 6px 12px; background: #111113; color: #FAFAFA; font-family: monospace; }
+    </style></head><body>
+      <h1>Deployment Monitor</h1>
+      <span class="live-clock">${timeStr}</span>
+    </body></html>`;
+
+    fs.writeFileSync(t1, makeClockPage("11:42:01 UTC"), "utf8");
+    fs.writeFileSync(t2, makeClockPage("19:58:49 UTC"), "utf8");
+
+    const unmasked = await runDiff({
+      before: t1,
+      after: t2,
+      viewports: [{ name: "desktop", width: 800, height: 400 }],
+      outDir: path.join(tmpDir, "clock-diff-unmasked"),
+    });
+    expect(unmasked.comparisons[0]!.diffPixels).toBeGreaterThan(0);
+
+    const masked = await runDiff({
+      before: t1,
+      after: t2,
+      viewports: [{ name: "desktop", width: 800, height: 400 }],
+      maskSelectors: [".live-clock"],
+      outDir: path.join(tmpDir, "clock-diff-masked"),
+    });
+    expect(masked.comparisons[0]!.diffPixels).toBe(0);
+    expect(masked.comparisons[0]!.diffPercent).toBe(0);
+    expect(masked.comparisons[0]!.maskedPixels).toBeGreaterThan(0);
   });
 });

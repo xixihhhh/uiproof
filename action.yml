@@ -1,0 +1,197 @@
+name: "uiproof Visual & A11y Proof Gate"
+description: "Local-first interactive visual verification, WCAG 2.1 AA contrast, keyboard focus, golden baselines & Post-PixelLeak private artifact uploader."
+author: "xixihhhh"
+
+branding:
+  icon: "crosshair"
+  color: "red"
+
+inputs:
+  mode:
+    description: "Execution mode: check | diff | suite | baseline-compare"
+    required: false
+    default: "check"
+  target:
+    description: "Target URL or local HTML file path (for check or baseline-compare)"
+    required: false
+    default: ""
+  before:
+    description: "Before URL or HTML file path (for diff mode)"
+    required: false
+    default: ""
+  after:
+    description: "After URL or HTML file path (for diff mode)"
+    required: false
+    default: ""
+  config:
+    description: "Path to uiproof.config.json"
+    required: false
+    default: ""
+  baseline-name:
+    description: "Golden baseline name (for baseline-compare mode)"
+    required: false
+    default: "main"
+  threshold:
+    description: "Max allowed pixel diff percentage for baseline-compare"
+    required: false
+    default: "0.5"
+  viewports:
+    description: "Comma-separated viewports (e.g. desktop,mobile)"
+    required: false
+    default: ""
+  themes:
+    description: "Comma-separated color schemes (light, dark, or light,dark)"
+    required: false
+    default: ""
+  steps:
+    description: "Interactive DSL steps separated by ';;'"
+    required: false
+    default: ""
+  mask:
+    description: "Comma-separated CSS selectors to mask during pixel diff"
+    required: false
+    default: ""
+  out-dir:
+    description: "Local output directory for redacted proofs and PR_PROOF.md"
+    required: false
+    default: ".uiproof"
+  artifact-name:
+    description: "Private GitHub Actions workflow artifact name (strict Post-PixelLeak compliance)"
+    required: false
+    default: "uiproof-proof-artifacts"
+  retention-days:
+    description: "Retention days for private workflow artifacts"
+    required: false
+    default: "14"
+  node-version:
+    description: "Node.js version"
+    required: false
+    default: "22"
+
+outputs:
+  passed:
+    description: "Whether the uiproof gate passed ('true' or 'false')"
+    value: ${{ steps.run-uiproof.outputs.passed }}
+  markdown-path:
+    description: "Path to the generated PR_PROOF.md summary file"
+    value: ${{ steps.run-uiproof.outputs.markdown_path }}
+  artifacts-dir:
+    description: "Directory containing redacted local proof artifacts"
+    value: ${{ inputs.out-dir }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Build uiproof action runtime
+      shell: bash
+      run: |
+        npm ci --prefix "${{ github.action_path }}"
+        npm run build --prefix "${{ github.action_path }}"
+
+    - name: Install Playwright Chromium
+      shell: bash
+      run: |
+        npx --prefix "${{ github.action_path }}" playwright-core install --with-deps chromium
+
+    - name: Run uiproof gate & emit PR_PROOF.md
+      id: run-uiproof
+      shell: bash
+      env:
+        UIPROOF_BIN: "${{ github.action_path }}/dist/cli.js"
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_BEFORE: ${{ inputs.before }}
+        INPUT_AFTER: ${{ inputs.after }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_BASELINE_NAME: ${{ inputs.baseline-name }}
+        INPUT_THRESHOLD: ${{ inputs.threshold }}
+        INPUT_VIEWPORTS: ${{ inputs.viewports }}
+        INPUT_THEMES: ${{ inputs.themes }}
+        INPUT_STEPS: ${{ inputs.steps }}
+        INPUT_MASK: ${{ inputs.mask }}
+        INPUT_OUT_DIR: ${{ inputs.out-dir }}
+        INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: |
+        set +e
+        mkdir -p "${INPUT_OUT_DIR}"
+
+        COMMON_ARGS=()
+        if [ -n "${INPUT_CONFIG}" ]; then COMMON_ARGS+=(--config "${INPUT_CONFIG}"); fi
+        if [ -n "${INPUT_VIEWPORTS}" ]; then COMMON_ARGS+=(--viewports "${INPUT_VIEWPORTS}"); fi
+        if [ -n "${INPUT_THEMES}" ]; then COMMON_ARGS+=(--themes "${INPUT_THEMES}"); fi
+        if [ -n "${INPUT_STEPS}" ]; then COMMON_ARGS+=(--steps "${INPUT_STEPS}"); fi
+        if [ -n "${INPUT_MASK}" ]; then COMMON_ARGS+=(--mask "${INPUT_MASK}"); fi
+
+        REPORT_JSON=""
+        case "${INPUT_MODE}" in
+          check)
+            node "${UIPROOF_BIN}" check "${INPUT_TARGET}" "${COMMON_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
+            GATE_EXIT=$?
+            REPORT_JSON="${INPUT_OUT_DIR}/check-report.json"
+            ;;
+          diff)
+            node "${UIPROOF_BIN}" diff "${INPUT_BEFORE}" "${INPUT_AFTER}" "${COMMON_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
+            GATE_EXIT=$?
+            REPORT_JSON="${INPUT_OUT_DIR}/diff-report.json"
+            ;;
+          suite)
+            SUITE_ARGS=()
+            if [ -n "${INPUT_CONFIG}" ]; then SUITE_ARGS+=(--config "${INPUT_CONFIG}"); fi
+            if [ -n "${INPUT_MASK}" ]; then SUITE_ARGS+=(--mask "${INPUT_MASK}"); fi
+            node "${UIPROOF_BIN}" suite "${SUITE_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
+            GATE_EXIT=$?
+            REPORT_JSON="${INPUT_OUT_DIR}/suite-report.json"
+            ;;
+          baseline-compare)
+            BL_ARGS=(baseline compare "${INPUT_BASELINE_NAME}")
+            if [ -n "${INPUT_TARGET}" ]; then BL_ARGS+=("${INPUT_TARGET}"); fi
+            BL_ARGS+=("${COMMON_ARGS[@]}" --threshold "${INPUT_THRESHOLD}" --out "${INPUT_OUT_DIR}" --format agent)
+            node "${UIPROOF_BIN}" "${BL_ARGS[@]}"
+            GATE_EXIT=$?
+            REPORT_JSON="${INPUT_OUT_DIR}/baseline-report.json"
+            ;;
+          *)
+            echo "::error::Unsupported uiproof mode '${INPUT_MODE}'. Use check, diff, suite, or baseline-compare."
+            exit 2
+            ;;
+        esac
+
+        MD_PATH="${INPUT_OUT_DIR}/PR_PROOF.md"
+        if [ -f "${REPORT_JSON}" ]; then
+          node "${UIPROOF_BIN}" pr-markdown \
+            --input "${REPORT_JSON}" \
+            --artifact-name "${INPUT_ARTIFACT_NAME}" \
+            --out "${MD_PATH}" || true
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "${MD_PATH}" ]; then
+            cat "${MD_PATH}" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+        fi
+
+        if [ "${GATE_EXIT}" -eq 0 ]; then
+          echo "passed=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "passed=false" >> "${GITHUB_OUTPUT}"
+        fi
+        echo "markdown_path=${MD_PATH}" >> "${GITHUB_OUTPUT}"
+        echo "gate_exit=${GATE_EXIT}" >> "${GITHUB_OUTPUT}"
+
+    - name: Upload Private Post-PixelLeak Proof Artifacts
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.out-dir }}/
+        retention-days: ${{ inputs.retention-days }}
+        if-no-files-found: warn
+
+    - name: Enforce Gate Exit Status
+      shell: bash
+      env:
+        GATE_EXIT: ${{ steps.run-uiproof.outputs.gate_exit }}
+      run: |
+        exit "${GATE_EXIT:-1}"

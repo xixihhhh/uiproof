@@ -16,7 +16,7 @@ import { comparePngBuffers } from "../visual/pixel-diff.js";
 import { runCheckWithBrowser } from "./check-runner.js";
 
 function issueKey(issue: CheckIssue): string {
-  return `${issue.kind}::${issue.selector}`;
+  return `${issue.kind}::${issue.selector}::${String(issue.metrics?.focusIssueType ?? "")}`;
 }
 
 export async function runDiff(options: DiffOptions): Promise<DiffReport> {
@@ -32,9 +32,12 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
       viewports,
       themes,
       steps: options.steps,
+      auth: options.auth,
       privacy: options.privacy,
       maskCurrency: options.maskCurrency,
       redactSelectors: options.redactSelectors,
+      maskSelectors: options.maskSelectors,
+      probes: options.probes,
       stress: options.stress,
       stressSelectors: options.stressSelectors,
       centerSelectors: options.centerSelectors,
@@ -43,6 +46,7 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
       timeoutMs: options.timeoutMs,
       clsThreshold: options.clsThreshold,
       centerTolerancePx: options.centerTolerancePx,
+      baseDir: options.baseDir,
     };
 
     const beforeReport = await runCheckWithBrowser(
@@ -62,15 +66,21 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
     let totalNew = 0;
     let diffSum = 0;
 
-    for (let i = 0; i < beforeReport.captures.length; i++) {
+    const pairCount = Math.min(beforeReport.captures.length, afterReport.captures.length);
+    for (let i = 0; i < pairCount; i++) {
       const before = beforeReport.captures[i]!;
       const after = afterReport.captures[i]!;
 
       const beforeBuf = Buffer.from(before.screenshotBase64 ?? "", "base64");
       const afterBuf = Buffer.from(after.screenshotBase64 ?? "", "base64");
-      const px = comparePngBuffers(beforeBuf, afterBuf, pixelThreshold);
+      const combinedMasks = [...(before.maskRegions ?? []), ...(after.maskRegions ?? [])];
+      const px = comparePngBuffers(beforeBuf, afterBuf, pixelThreshold, combinedMasks);
 
-      const diffImagePath = path.resolve(outDir, `diff-${before.viewport.name}-${before.theme}.png`);
+      const cpSlug = before.checkpointName ? `-${before.checkpointName.replace(/[^a-z0-9_-]+/gi, "-")}` : "";
+      const diffImagePath = path.resolve(
+        outDir,
+        `diff-${before.viewport.name}-${before.theme}${cpSlug}.png`
+      );
       fs.writeFileSync(diffImagePath, px.diffPngBuffer);
 
       const beforeErrors = before.issues.filter((e) => e.severity === "error");
@@ -102,6 +112,8 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
       diffSum += px.diffPercent;
 
       comparisons.push({
+        routeName: before.routeName,
+        checkpointName: before.checkpointName,
         viewport: before.viewport,
         theme: before.theme,
         stepLabel: before.stepLabel,
@@ -109,6 +121,7 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
         after,
         diffPixels: px.diffPixels,
         totalPixels: px.totalPixels,
+        maskedPixels: px.maskedPixels,
         diffPercent: px.diffPercent,
         diffImageBase64: px.diffPngBuffer.toString("base64"),
         diffImagePath,
@@ -122,7 +135,6 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
       ? Number((diffSum / comparisons.length).toFixed(2))
       : 0;
 
-    // Report privacy redactions using the max per capture pair so counts reflect unique page redactions cleanly
     const privacySummary = mergePrivacyAudits(afterReport.captures.map((c) => c.privacy));
 
     const report: DiffReport = {

@@ -9,6 +9,22 @@
   ],
   "privacy": true,
   "maskCurrency": false,
+  "probes": {
+    "wcagContrast": true,
+    "keyboardFocus": true,
+    "fontLoad": true
+  },
   "clsThreshold": 0.1,
-  "centerTolerancePx": 16
+  "centerTolerancePx": 16,
+  "routes": [
+    {
+      "name": "billing-fixed",
+      "path": "./after-fixed.html",
+      "steps": [
+        { "type": "checkpoint", "name": "initial" },
+        { "type": "click", "selector": "#open-upgrade-modal", "waitAfterMs": 200 },
+        { "type": "checkpoint", "name": "modal-open" }
+      ]
+    }
+  ]
 }

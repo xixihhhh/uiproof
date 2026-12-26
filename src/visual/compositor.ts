@@ -40,6 +40,14 @@ function buildCalloutLabel(issue: CheckIssue): string {
       return `OVERFLOW +${m.overflowPx ?? "?"}px`;
     case "pointer-occlusion":
       return `OCCLUDED by ${String(m.occludedBy ?? "overlay")}`;
+    case "wcag-contrast":
+      return `WCAG ${m.ratio ?? "?"}:1 (<${m.requiredRatio ?? 4.5}:1)`;
+    case "keyboard-focus":
+      return m.occludedByHeader
+        ? `FOCUS OCCLUDED by ${String(m.occludedByHeader)}`
+        : "NO FOCUS RING";
+    case "font-load":
+      return `FONT FAIL ${String(m.failedFamily ?? "")}`.trim();
     case "overflow-clipping":
       return `CLIPPED ${m.clippedPx ?? "?"}px`;
     case "broken-media":
@@ -72,7 +80,14 @@ function renderAnnotationSvg(
     `;
   }
 
-  const boxed = issues.filter((i) => i.box && i.box.width > 0 && i.box.height > 0);
+  const boxed = issues.filter(
+    (i) =>
+      i.box &&
+      i.box.width > 0 &&
+      i.box.height > 0 &&
+      i.box.y < vpHeight - 8 &&
+      i.box.y + i.box.height > 4
+  );
   if (!boxed.length) return "";
 
   const ordered: CheckIssue[] = [];
@@ -89,8 +104,8 @@ function renderAnnotationSvg(
   const toDraw = [...ordered, ...rest].slice(0, 6);
 
   const strokeW = Math.max(3, Math.round(vpWidth * 0.003));
-  const fontSize = Math.max(14, Math.round(vpWidth * 0.0155));
-  const padX = Math.round(fontSize * 0.58);
+  const fontSize = Math.max(14, Math.round(vpWidth * 0.015));
+  const padX = Math.round(fontSize * 0.56);
   const labelH = Math.round(fontSize * 1.72);
 
   const placedLabels: Array<{ x: number; y: number; w: number; h: number }> = [];
@@ -116,7 +131,7 @@ function renderAnnotationSvg(
       const labelX = Math.max(8, Math.min(x, vpWidth - approxTextW - 8));
       let labelY = y - labelH - 8 >= 8 ? y - labelH - 8 : Math.min(y + 8, vpHeight - labelH - 8);
 
-      for (let attempt = 0; attempt < 4; attempt++) {
+      for (let attempt = 0; attempt < 5; attempt++) {
         const collides = placedLabels.some(
           (p) =>
             labelX < p.x + p.w + 4 &&
@@ -163,6 +178,7 @@ function renderRowHtml(cmp: ViewportDiffResult, rowIndex: number): string {
   const beforeFailCount = cmp.before.issues.filter((i) => i.severity === "error").length;
   const afterFailCount = cmp.after.issues.filter((i) => i.severity === "error").length;
   const seqNum = String(rowIndex + 1).padStart(2, "0");
+  const stepText = cmp.checkpointName ? `${cmp.checkpointName} · ${cmp.stepLabel}` : cmp.stepLabel;
 
   const chipsHtml = [
     ...cmp.fixedIssues.map(
@@ -187,9 +203,10 @@ function renderRowHtml(cmp: ViewportDiffResult, rowIndex: number): string {
           <span class="vp-badge">${escapeHtml(cmp.viewport.name.toUpperCase())}</span>
           <span class="vp-dim">${cmp.viewport.width}×${cmp.viewport.height}</span>
           <span class="vp-divider">/</span>
-          <span class="vp-step">${escapeHtml(cmp.stepLabel)}</span>
+          <span class="vp-step">${escapeHtml(stepText)}</span>
         </div>
         <div class="vp-metrics">
+          ${cmp.maskedPixels ? `<span class="metric-cell">${cmp.maskedPixels.toLocaleString()} PX MASKED</span>` : ""}
           <span class="metric-cell">${cmp.diffPercent}% PX DIFF</span>
           <span class="metric-cell ${afterFailCount === 0 ? "cell-pass" : "cell-fail"}">
             ${beforeFailCount} ERR → ${afterFailCount} ERR
@@ -312,7 +329,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     font-size: 10.5px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #71717A;
+    color: #A1A1AA;
     margin-top: 2px;
   }
   .header-pills {
@@ -374,7 +391,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
   }
   .vp-seq {
     font-size: 11px;
-    color: #71717A;
+    color: #A1A1AA;
   }
   .vp-badge {
     font-size: 11px;
@@ -391,7 +408,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     font-weight: 600;
     color: #E4E4E7;
   }
-  .vp-divider { color: #3F3F46; font-size: 12px; }
+  .vp-divider { color: #52525B; font-size: 12px; }
   .vp-step {
     font-size: 11.5px;
     color: #A1A1AA;
@@ -444,7 +461,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     font-weight: 600;
     font-size: 10.5px;
     letter-spacing: 0.04em;
-    color: #71717A;
+    color: #A1A1AA;
   }
   .text-pass { color: #4ADE80; }
   .text-fail { color: #F87171; }
@@ -516,7 +533,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 10.5px;
     letter-spacing: 0.05em;
-    color: #71717A;
+    color: #A1A1AA;
   }
 </style>
 </head>
@@ -527,7 +544,7 @@ export function buildProofStripHtml(report: DiffReport, title?: string): string 
         <div class="brand-mark">${BRAND_MARK_SVG}</div>
         <div>
           <div class="brand-title">${escapeHtml(title || "uiproof / Interactive Visual Proof Strip")}</div>
-          <div class="brand-sub">Geometric Regression Gate · Local-First · Zero Cloud Uploads</div>
+          <div class="brand-sub">Geometric · WCAG AA · Focus · Privacy Proof Gate · Zero Cloud Uploads</div>
         </div>
       </div>
       <div class="header-pills">

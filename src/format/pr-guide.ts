@@ -1,7 +1,7 @@
 export function renderPrGuide(): string {
   return `
-uiproof · Post-PixelLeak Safe PR Attachment Guide
-=================================================
+uiproof · Post-PixelLeak Safe PR Attachment & CI Gate Guide
+===========================================================
 
 WHY THIS MATTERS (Post-PixelLeak, Sep 2026)
 -------------------------------------------
@@ -10,21 +10,11 @@ public GitHub repos, or unauthenticated CDNs. uiproof enforces a hard
 local-first policy:
   1. Privacy Shield is ON by default (masks emails, phones, API keys, JWTs,
      passwords, and [data-private] blocks BEFORE capture).
-  2. Zero external uploads — every PNG & HTML proof stays on local disk.
+  2. Zero external uploads — every PNG & HTML Proof Studio stays on local disk
+     or inside private GitHub Actions workflow artifacts.
 
-OPTION A · Attach locally inside a private GitHub PR (recommended)
-------------------------------------------------------------------
-1. Generate redacted proof artifacts locally:
-     npx uiproof diff http://localhost:3000/before http://localhost:3000/after \\
-       --steps "click:#open-modal" \\
-       --out .uiproof
-
-2. Drag \`.uiproof/proof-strip.png\` directly into your GitHub PR comment box
-   (GitHub scopes uploaded PR attachments to your repo's access controls), OR
-   inspect \`.uiproof/report.html\` locally in your browser.
-
-OPTION B · Private GitHub Actions Artifact Workflow (zero public exposure)
---------------------------------------------------------------------------
+OPTION A · Reusable Composite GitHub Action (recommended)
+---------------------------------------------------------
 Add this job to \`.github/workflows/uiproof.yml\`:
 
   name: UI Proof Gate
@@ -34,28 +24,32 @@ Add this job to \`.github/workflows/uiproof.yml\`:
       runs-on: ubuntu-latest
       steps:
         - uses: actions/checkout@v4
-        - uses: actions/setup-node@v4
+        - uses: xixihhhh/uiproof@v0.2.0
           with:
-            node-version: 20
-        - run: npm ci
-        - run: npx playwright-core install chromium
-        - name: Run local app & uiproof check
-          run: |
-            npx uiproof check http://localhost:3000 \\
-              --steps "click:#open-modal" \\
-              --out .uiproof \\
-              --format agent
-        - uses: actions/upload-artifact@v4
-          if: always()
-          with:
-            name: uiproof-artifacts
-            path: .uiproof/
-            retention-days: 14
+            mode: diff
+            before: examples/demo-app/before-broken.html
+            after: examples/demo-app/after-fixed.html
+            steps: "click:#open-upgrade-modal"
+            out-dir: .uiproof
+            artifact-name: uiproof-proof-artifacts
 
-OPTION C · Agent / MCP Low-Token Loop (no image upload at all)
---------------------------------------------------------------
-Run \`uiproof check <url> --format agent\` or connect \`uiproof mcp\`.
-Your coding agent receives <400 tokens of exact geometric coordinates
-(dx/dy px, offending CSS, z-index blocker) instead of uploading screenshots.
+The action automatically generates PR_PROOF.md (deltas, WCAG AA, focus, PII
+redactions) and uploads .uiproof/ ONLY as a private workflow artifact.
+
+OPTION B · Generate Safe PR Markdown Locally
+--------------------------------------------
+  npx uiproof diff before.html after.html --steps "click:#open-modal" --out .uiproof
+  npx uiproof pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR_PROOF.md
+
+Paste PR_PROOF.md into your PR description, and drag \`.uiproof/proof-strip.png\`
+directly into your private GitHub PR comment box (never a public image host).
+
+OPTION C · Local Golden Baselines + 7-Tool Stdio MCP Loop
+---------------------------------------------------------
+  npx uiproof baseline save main http://localhost:3000 --mask ".live-clock"
+  npx uiproof baseline compare main http://localhost:3000 --threshold 0.5
+
+Or connect \`uiproof mcp\` so your Coding Agent calls uiproof_check,
+uiproof_audit_a11y, uiproof_baseline_compare, and uiproof_run_suite in <400 tokens.
 `.trim();
 }
