@@ -131,12 +131,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: xixihhhh/uiproof@5c8f001cf71b654b326bdfbd6855c02ed68a8962
+      - uses: xixihhhh/uiproof@bd0e96edac929f0f2624d534bed616e7b5a4e062
         with:
           mode: matrix
           target: public/index.html
           widths: "375,768,1280,1440"
           themes: "light,dark"
+          vitals: "true"
+          max-cls: "0.1"
           upload-full-report: 'false'
 ```
 

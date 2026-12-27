@@ -12,7 +12,7 @@
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
       "releaseUrl": "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
-      "sha256": "a9db6c4eb53dcfa6a5b2692d0fd94df7afde22c7e175e277b05d768adc86c061",
+      "sha256": "5b693be371a9f06570bb394caf691cc778d6d92fd41b7a218831912d59720af7",
       "localCommand": {
         "command": "uiproof",
         "args": [
