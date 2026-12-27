@@ -37,7 +37,7 @@ async function main() {
   });
 
   // The fixture is reachable from the product page but has no independent search intent.
-  const demo = fs.readFileSync(htmlReportPath, "utf8");
+  const demo = fs.readFileSync(htmlReportPath, "utf8").replaceAll(proofStripPath, "proof-strip.png");
   fs.writeFileSync(htmlReportPath, demo.replace("<title>", '<meta name="robots" content="noindex" />\n<link rel="icon" href="data:," />\n<title>'));
 
   console.log(formatDiffForConsole(report));
@@ -207,7 +207,7 @@ async function main() {
       <div class="spec-row"><span class="spec-idx">02</span><span class="spec-key">LOCAL BASELINES</span><span class="spec-val">SHA-256 golden snapshots · 3-mode Proof Studio</span></div>
       <div class="spec-row"><span class="spec-idx">03</span><span class="spec-key">POST-PIXELLEAK</span><span class="spec-val">auto PII redaction · private CI action · &lt;400 tok</span></div>
     </div>
-    <div class="cmd-line"><span class="cmd-prompt">$</span>npx uiproof diff before.html after.html --steps "click:#open-modal"</div>
+    <div class="cmd-line"><span class="cmd-prompt">$</span>uiproof diff before.html after.html --steps "click:#open-modal"</div>
   </div>
 
   <div class="right">

@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Security & Maintenance
 - Upgraded `vitest` to `^5.1.2`, `zod` to `^4.6.7`, and `@modelcontextprotocol/sdk` to `^1.32.3`, keeping `npm audit --audit-level=high` at **0 vulnerabilities**.
 - Added `.github/workflows/security.yml` for continuous high/critical dependency auditing alongside weekly Dependabot updates.
-- Replaced bare `npx uiproof` references across docs, `skills/uiproof/SKILL.md`, issue templates, and `pr-guide` with zero-404 GitHub Release `.tgz` & Homebrew commands.
+- Replaced unscoped npm shorthand across docs, `skills/uiproof/SKILL.md`, issue templates, and `pr-guide` with zero-404 GitHub Release `.tgz` & Homebrew commands.
 - Added branded `docs/404.html` and native `@media (prefers-color-scheme: dark)` support on `docs/index.html`.
 
 ## [0.2.0] - 2026-12-26
