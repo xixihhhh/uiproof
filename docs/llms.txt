@@ -42,7 +42,7 @@ uiproof baseline compare billing http://localhost:3000 --steps "click:#open-upgr
 - **Local SHA-256 Golden Baselines (`uiproof baseline`)**: Zero-SaaS local visual regression snapshots under `.uiproof/baselines/`.
 - **Post-PixelLeak Privacy Shield (ON by default)**: Auto-redacts emails, API tokens, JWTs, credit cards, and phone numbers in-DOM before capture; never uploads screenshots to public hosts.
 - **3-Mode Offline Proof Studio (`report.html`)**: Swipe Slider, Onion-Skin Blend, Side-by-Side, Pixel Diff, Light/Dark toggle, clickable finding bounding boxes, and `<400`-token Agent Fix Prompt.
-- **8-Tool Native Stdio MCP Server (`uiproof mcp`) & Reusable GitHub Action (`uses: xixihhhh/uiproof@5c374b7d3061c040ead81ac4a35dd85d45dd7d17`)**: Includes `uiproof_matrix`, `uiproof_check`, `uiproof_diff`, `uiproof_probe_interaction`, `uiproof_stress_test`, `uiproof_audit_a11y`, `uiproof_baseline_compare`, and `uiproof_run_suite`.
+- **8-Tool Native Stdio MCP Server (`uiproof mcp`) & Reusable GitHub Action (`uses: xixihhhh/uiproof@5c8f001cf71b654b326bdfbd6855c02ed68a8962`)**: Includes `uiproof_matrix`, `uiproof_check`, `uiproof_diff`, `uiproof_probe_interaction`, `uiproof_stress_test`, `uiproof_audit_a11y`, `uiproof_baseline_compare`, and `uiproof_run_suite`.
 
 ## Key Links
 

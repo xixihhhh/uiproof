@@ -80,4 +80,4 @@ When connected as an MCP server, prefer calling:
 ## Hard Security Rules (Post-PixelLeak)
 
 1. Keep Privacy Shield enabled (default) — NEVER pass `--no-privacy` on screenshots containing real user/staging data.
-2. Keep screenshots and detailed reports local. Pin `uses: xixihhhh/uiproof@5c374b7d3061c040ead81ac4a35dd85d45dd7d17` for the three-day counts-only artifact. Never enable `upload-full-report` for sensitive content. Repository readers can download artifacts.
+2. Keep screenshots and detailed reports local. Pin `uses: xixihhhh/uiproof@5c8f001cf71b654b326bdfbd6855c02ed68a8962` for the three-day counts-only artifact. Never enable `upload-full-report` for sensitive content. Repository readers can download artifacts.
