@@ -1,7 +1,7 @@
 {
   "name": "uiproof",
   "version": "0.3.0",
-  "description": "Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-viewport responsive matrix & Post-PixelLeak PR proof gate for Coding Agents (CLI + 8-tool stdio MCP server + Skill).",,
+  "description": "Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-viewport responsive matrix & Post-PixelLeak PR proof gate for Coding Agents (CLI + 8-tool stdio MCP server + Skill).",
   "author": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh"

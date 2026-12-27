@@ -1,5 +1,8 @@
 {
   "name": "uiproof",
+  "metadata": {
+    "description": "Local browser checks for layout, accessibility and visual regressions."
+  },
   "owner": {
     "name": "xixihhhh",
     "url": "https://github.com/xixihhhh"
