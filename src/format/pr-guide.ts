@@ -6,35 +6,19 @@ uiproof · Post-PixelLeak Safe PR Attachment & CI Gate Guide
 WHY THIS MATTERS (Post-PixelLeak, Sep 2026)
 -------------------------------------------
 Never let a coding agent upload internal screenshots to public image hosts,
-public GitHub repos, or unauthenticated CDNs. uiproof enforces a hard
-local-first policy:
+public GitHub repos, or unauthenticated CDNs. Run against approved, synthetic data.
   1. Privacy Shield is ON by default (masks emails, phones, API keys, JWTs,
      passwords, and [data-private] blocks BEFORE capture).
-  2. Zero external uploads — every PNG & HTML Proof Studio stays on local disk
-     or inside private GitHub Actions workflow artifacts.
+  2. Review local reports before sharing. Signed-in repository readers can
+     download workflow artifacts, including those from public repositories.
 
 OPTION A · Reusable Composite GitHub Action (recommended)
 ---------------------------------------------------------
-Add this job to \`.github/workflows/uiproof.yml\`:
-
-  name: UI Proof Gate
-  on: [pull_request]
-  jobs:
-    uiproof:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v4
-        - uses: xixihhhh/uiproof@v0.3.0
-          with:
-            mode: diff
-            before: examples/demo-app/before-broken.html
-            after: examples/demo-app/after-fixed.html
-            steps: "click:#open-upgrade-modal"
-            out-dir: .uiproof
-            artifact-name: uiproof-proof-artifacts
-
-The action automatically generates PR_PROOF.md (deltas, WCAG AA, focus, PII
-redactions) and uploads .uiproof/ ONLY as a private workflow artifact.
+Use the pinned workflow at https://github.com/xixihhhh/uiproof#reusable-github-action
+with read-only permissions, an isolated runner and no credentials. The v0.3.0
+tag predates these protections. The current action uploads only summary.json
+for three days. Full reports require explicit upload-full-report opt-in.
+Never enable that option for sensitive pages.
 
 OPTION B · Install via Homebrew or Release Tarball & Run Dual-Theme / Matrix
 ----------------------------------------------------------------------------
@@ -45,9 +29,8 @@ OPTION B · Install via Homebrew or Release Tarball & Run Dual-Theme / Matrix
   npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --out .uiproof
   npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out .uiproof/PR_PROOF.md
 
-Paste PR_PROOF.md into your PR description, and drag \`.uiproof/proof-strip.png\`
-or \`.uiproof/matrix-proof-sheet.png\` directly into your private GitHub PR comment box
-(never a public image host).
+Inspect PR_PROOF.md, screenshots, URLs and local paths before sharing any
+proof. Keep private material off public repositories and image hosts.
 
 OPTION C · Local Golden Baselines + 8-Tool Stdio MCP Loop
 ---------------------------------------------------------

@@ -1,5 +1,5 @@
 name: "uiproof Visual & A11y Proof Gate"
-description: "Local-first interactive visual verification, WCAG 2.1 AA contrast, keyboard focus, golden baselines & Post-PixelLeak private artifact uploader."
+description: "Check visual changes and accessibility. Share only a three-day counts summary by default."
 author: "xixihhhh"
 
 branding:
@@ -24,7 +24,7 @@ inputs:
     required: false
     default: ""
   config:
-    description: "Path to uiproof.config.json"
+    description: "Explicit workspace JSON config. Required for suite mode."
     required: false
     default: ""
   baseline-name:
@@ -56,57 +56,60 @@ inputs:
     required: false
     default: ""
   out-dir:
-    description: "Local output directory for redacted proofs and PR_PROOF.md"
+    description: "Optional workspace parent for a local copy in a new run directory"
     required: false
-    default: ".uiproof"
+    default: ""
   artifact-name:
-    description: "Private GitHub Actions workflow artifact name (strict Post-PixelLeak compliance)"
+    description: "Artifact name prefix. Use distinct names for multiple checks in one run."
     required: false
-    default: "uiproof-proof-artifacts"
-  retention-days:
-    description: "Retention days for private workflow artifacts"
+    default: "uiproof"
+  upload-full-report:
+    description: "Also upload screenshots and full reports for 3 days. Repository readers can download them."
     required: false
-    default: "14"
-  node-version:
-    description: "Node.js version"
-    required: false
-    default: "22"
+    default: "false"
 
 outputs:
   passed:
-    description: "Whether the uiproof gate passed ('true' or 'false')"
+    description: "Whether the UI check passed"
     value: ${{ steps.run-uiproof.outputs.passed }}
   markdown-path:
-    description: "Path to the generated PR_PROOF.md summary file"
-    value: ${{ steps.run-uiproof.outputs.markdown_path }}
+    description: "Local path to PR_PROOF.md for manual review"
+    value: ${{ steps.run-uiproof.outputs.markdown-path }}
   artifacts-dir:
-    description: "Directory containing redacted local proof artifacts"
-    value: ${{ inputs.out-dir }}
+    description: "Local directory for this run only"
+    value: ${{ steps.run-uiproof.outputs.artifacts-dir }}
+  summary-file:
+    description: "Local path to the public counts JSON"
+    value: ${{ steps.run-uiproof.outputs.summary-file }}
 
 runs:
   using: "composite"
   steps:
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: ${{ inputs.node-version }}
+        node-version: "24.22.3"
+        package-manager-cache: false
 
-    - name: Build uiproof action runtime
+    - name: Build from the action lockfile and install its Chromium revision
       shell: bash
+      env:
+        NODE_OPTIONS: ""
+        PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/uiproof-browsers
       run: |
-        npm ci --prefix "${{ github.action_path }}"
-        npm run build --prefix "${{ github.action_path }}"
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+        node node_modules/playwright-core/cli.js install --with-deps chromium
 
-    - name: Install Playwright Chromium
-      shell: bash
-      run: |
-        npx --prefix "${{ github.action_path }}" playwright-core install --with-deps chromium
-
-    - name: Run uiproof gate & emit PR_PROOF.md
+    - name: Check the page and prepare a counts-only summary
       id: run-uiproof
       shell: bash
       env:
-        UIPROOF_BIN: "${{ github.action_path }}/dist/cli.js"
+        NODE_OPTIONS: ""
+        PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/uiproof-browsers
+        INPUT_UPLOAD_FULL_REPORT: ${{ inputs.upload-full-report }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_BEFORE: ${{ inputs.before }}
@@ -122,91 +125,40 @@ runs:
         INPUT_OUT_DIR: ${{ inputs.out-dir }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
       run: |
-        set +e
-        mkdir -p "${INPUT_OUT_DIR}"
+        set -euo pipefail
+        cd "$GITHUB_ACTION_PATH"
+        UIPROOF_CHROME_PATH=$(node -p "require('playwright-core').chromium.executablePath()")
+        test -x "$UIPROOF_CHROME_PATH"
+        export UIPROOF_CHROME_PATH
+        node action/gate.mjs
 
-        COMMON_ARGS=()
-        if [ -n "${INPUT_CONFIG}" ]; then COMMON_ARGS+=(--config "${INPUT_CONFIG}"); fi
-        if [ -n "${INPUT_VIEWPORTS}" ]; then COMMON_ARGS+=(--viewports "${INPUT_VIEWPORTS}"); fi
-        if [ -n "${INPUT_THEMES}" ]; then COMMON_ARGS+=(--themes "${INPUT_THEMES}"); fi
-        if [ -n "${INPUT_STEPS}" ]; then COMMON_ARGS+=(--steps "${INPUT_STEPS}"); fi
-        if [ -n "${INPUT_MASK}" ]; then COMMON_ARGS+=(--mask "${INPUT_MASK}"); fi
-
-        REPORT_JSON=""
-        case "${INPUT_MODE}" in
-          check)
-            node "${UIPROOF_BIN}" check "${INPUT_TARGET}" "${COMMON_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
-            GATE_EXIT=$?
-            REPORT_JSON="${INPUT_OUT_DIR}/check-report.json"
-            ;;
-          diff)
-            node "${UIPROOF_BIN}" diff "${INPUT_BEFORE}" "${INPUT_AFTER}" "${COMMON_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
-            GATE_EXIT=$?
-            REPORT_JSON="${INPUT_OUT_DIR}/diff-report.json"
-            ;;
-          matrix)
-            MATRIX_ARGS=(--widths "${INPUT_WIDTHS:-375,768,1280,1440}")
-            if [ -n "${INPUT_CONFIG}" ]; then MATRIX_ARGS+=(--config "${INPUT_CONFIG}"); fi
-            if [ -n "${INPUT_THEMES}" ]; then MATRIX_ARGS+=(--themes "${INPUT_THEMES}"); fi
-            if [ -n "${INPUT_STEPS}" ]; then MATRIX_ARGS+=(--steps "${INPUT_STEPS}"); fi
-            if [ -n "${INPUT_MASK}" ]; then MATRIX_ARGS+=(--mask "${INPUT_MASK}"); fi
-            node "${UIPROOF_BIN}" matrix "${INPUT_TARGET}" "${MATRIX_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
-            GATE_EXIT=$?
-            REPORT_JSON="${INPUT_OUT_DIR}/matrix-report.json"
-            ;;
-          suite)
-            SUITE_ARGS=()
-            if [ -n "${INPUT_CONFIG}" ]; then SUITE_ARGS+=(--config "${INPUT_CONFIG}"); fi
-            if [ -n "${INPUT_MASK}" ]; then SUITE_ARGS+=(--mask "${INPUT_MASK}"); fi
-            node "${UIPROOF_BIN}" suite "${SUITE_ARGS[@]}" --out "${INPUT_OUT_DIR}" --format agent
-            GATE_EXIT=$?
-            REPORT_JSON="${INPUT_OUT_DIR}/suite-report.json"
-            ;;
-          baseline-compare)
-            BL_ARGS=(baseline compare "${INPUT_BASELINE_NAME}")
-            if [ -n "${INPUT_TARGET}" ]; then BL_ARGS+=("${INPUT_TARGET}"); fi
-            BL_ARGS+=("${COMMON_ARGS[@]}" --threshold "${INPUT_THRESHOLD}" --out "${INPUT_OUT_DIR}" --format agent)
-            node "${UIPROOF_BIN}" "${BL_ARGS[@]}"
-            GATE_EXIT=$?
-            REPORT_JSON="${INPUT_OUT_DIR}/baseline-report.json"
-            ;;
-          *)
-            echo "::error::Unsupported uiproof mode '${INPUT_MODE}'. Use check, diff, matrix, suite, or baseline-compare."
-            exit 2
-            ;;
-        esac
-
-        MD_PATH="${INPUT_OUT_DIR}/PR_PROOF.md"
-        if [ -f "${REPORT_JSON}" ]; then
-          node "${UIPROOF_BIN}" pr-markdown \
-            --input "${REPORT_JSON}" \
-            --artifact-name "${INPUT_ARTIFACT_NAME}" \
-            --out "${MD_PATH}" || true
-          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "${MD_PATH}" ]; then
-            cat "${MD_PATH}" >> "${GITHUB_STEP_SUMMARY}"
-          fi
-        fi
-
-        if [ "${GATE_EXIT}" -eq 0 ]; then
-          echo "passed=true" >> "${GITHUB_OUTPUT}"
-        else
-          echo "passed=false" >> "${GITHUB_OUTPUT}"
-        fi
-        echo "markdown_path=${MD_PATH}" >> "${GITHUB_OUTPUT}"
-        echo "gate_exit=${GATE_EXIT}" >> "${GITHUB_OUTPUT}"
-
-    - name: Upload Private Post-PixelLeak Proof Artifacts
-      if: always()
-      uses: actions/upload-artifact@v4
+    - name: Upload counts only
+      if: ${{ !cancelled() && steps.run-uiproof.outputs.summary-file != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: ${{ inputs.artifact-name }}
-        path: ${{ inputs.out-dir }}/
-        retention-days: ${{ inputs.retention-days }}
-        if-no-files-found: warn
+        name: ${{ steps.run-uiproof.outputs.artifact-name }}-summary
+        path: ${{ steps.run-uiproof.outputs.summary-file }}
+        retention-days: 3
+        include-hidden-files: false
+        if-no-files-found: error
 
-    - name: Enforce Gate Exit Status
+    - name: Upload this run's full report only on explicit request
+      if: ${{ !cancelled() && inputs.upload-full-report == 'true' && steps.run-uiproof.outputs.full-report-dir != '' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.run-uiproof.outputs.artifact-name }}-full
+        path: ${{ steps.run-uiproof.outputs.full-report-dir }}
+        retention-days: 3
+        include-hidden-files: false
+        if-no-files-found: error
+
+    - name: Enforce the check result
       shell: bash
       env:
-        GATE_EXIT: ${{ steps.run-uiproof.outputs.gate_exit }}
+        GATE_EXIT: ${{ steps.run-uiproof.outputs.gate-exit }}
       run: |
-        exit "${GATE_EXIT:-1}"
+        case "$GATE_EXIT" in
+          0) exit 0 ;;
+          1) exit 1 ;;
+          *) exit 2 ;;
+        esac

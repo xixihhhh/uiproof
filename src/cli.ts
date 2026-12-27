@@ -592,7 +592,7 @@ program
   .option("-s, --steps <steps...>", "Steps for live run")
   .option("--mask <selectors...>", "CSS selectors to mask")
   .option("--title <text>", "Custom PR Markdown heading")
-  .option("--artifact-name <name>", "Private GitHub Actions artifact name", "uiproof-proof-artifacts")
+  .option("--artifact-name <name>", "GitHub Actions artifact name prefix", "uiproof-proof-artifacts")
   .option("-o, --out <path>", "Write PR Markdown to file (e.g. PR_PROOF.md) instead of stdout")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (opts) => {

@@ -117,6 +117,7 @@ export function resolveChromiumExecutable(explicitPath?: string): string | undef
 
 export function getBrowserLaunchArgs(): string[] {
   const args = [
+    "--use-mock-keychain",
     "--disable-gpu",
     "--disable-dev-shm-usage",
     "--no-first-run",
@@ -127,10 +128,6 @@ export function getBrowserLaunchArgs(): string[] {
     "--mute-audio",
     "--font-render-hinting=none",
   ];
-  if (process.platform === "darwin") {
-    // Prevents macOS Keychain access popups when launching headless Chrome
-    args.push("--use-mock-keychain");
-  }
   if (process.platform === "linux" && (process.env.CI || process.getuid?.() === 0)) {
     args.push("--no-sandbox", "--disable-setuid-sandbox");
   }

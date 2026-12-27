@@ -54,7 +54,7 @@ function escapeCell(text: string): string {
 
 /**
  * Generates a crisp, Post-PixelLeak-compliant PR_PROOF.md Markdown summary.
- * Contains ZERO external image URLs — strictly references local or private GitHub Actions artifacts.
+ * Contains no external image embeds. Check targets, selectors and text before sharing.
  */
 export function generatePrMarkdown(
   report: AnyProofReport,
@@ -68,7 +68,7 @@ export function generatePrMarkdown(
   const lines: string[] = [
     `## ${heading}`,
     "",
-    `> **Verdict:** \`${verdict}\` · **uiproof** \`v${report.version}\` · **Privacy Shield:** \`${report.privacySummary.summary}\` (local-first, zero public uploads)`,
+    `> **Verdict:** \`${verdict}\` · **uiproof** \`v${report.version}\` · **Privacy Shield:** \`${report.privacySummary.summary}\``,
     "",
   ];
 
@@ -311,8 +311,9 @@ export function generatePrMarkdown(
     "",
     "### Post-PixelLeak Artifact Handling",
     "",
-    `- Visual proof strips (\`proof-strip.png\`) and offline interactive Proof Studio reports (\`report.html\`) are kept strictly local or uploaded as **private GitHub Actions workflow artifacts** (\`${artifactRef}\`).`,
-    "- Zero screenshots are uploaded to public third-party image hosts or external CDNs.",
+    `- The action uploads counts only by default (artifact prefix: \`${artifactRef}\`).`,
+    "- Full reports require explicit opt-in. Repository readers can download workflow artifacts.",
+    "- Check screenshots, page content, targets and local paths before sharing.",
     ""
   );
 

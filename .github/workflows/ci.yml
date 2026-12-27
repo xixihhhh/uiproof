@@ -14,9 +14,11 @@ jobs:
     name: Typecheck, Build, Unit & Real Browser E2E
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -25,7 +27,7 @@ jobs:
         run: npm ci
 
       - name: Install Playwright Chromium
-        run: npx playwright-core install --with-deps chromium
+        run: node node_modules/playwright-core/cli.js install --with-deps chromium
 
       - name: Typecheck
         run: npm run typecheck
@@ -59,3 +61,32 @@ jobs:
             --input /tmp/uiproof-ci-matrix/matrix-report.json \
             --out /tmp/uiproof-ci-pr-proof.md
           test -s /tmp/uiproof-ci-pr-proof.md
+
+      - name: Verify the public counts contract
+        run: node --test action/*.test.mjs
+
+  action:
+    if: github.event_name == 'push'
+    name: Verify the default artifact on a synthetic page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: proof
+        with:
+          target: examples/demo-app/after-fixed.html
+          config: examples/demo-app/uiproof.config.json
+      - name: Check that only aggregate counts were published
+        env:
+          SUMMARY: ${{ steps.proof.outputs.summary-file }}
+          MARKDOWN: ${{ steps.proof.outputs.markdown-path }}
+        run: |
+          test -s "$MARKDOWN"
+          node -e 'const assert = require("node:assert/strict");
+            const data = JSON.parse(require("node:fs").readFileSync(process.env.SUMMARY, "utf8"));
+            assert.deepEqual(Object.keys(data).sort(), ["captures","errors","redactions","warnings"]);
+            assert(Object.values(data).every(value => Number.isSafeInteger(value) && value >= 0));
+            assert(data.captures > 0);'
