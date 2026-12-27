@@ -107,7 +107,8 @@ function run() {
   const file = path.join(reports, (mode === "baseline-compare" ? "baseline" : mode) + "-report.json");
   const markdown = path.join(reports, "PR_PROOF.md");
   const md = runCli(["pr-markdown", "--input", file, "--artifact-name", artifact, "--out", markdown]);
-  if (md.status !== 0) throw new Error("Report failed");
+  // pr-markdown mirrors the original verdict, including 1 for a completed failed check.
+  if (md.status !== result.status || !fs.statSync(markdown).size) throw new Error("Report failed");
 
   // A local copy can be requested. Never upload an existing workspace directory.
   let local = reports;

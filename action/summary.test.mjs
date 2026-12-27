@@ -93,6 +93,14 @@ test("the default action uploads only a separate JSON file, even with existing w
       assert.equal(outputs["full-report-dir"], undefined);
     }
   }
+  fs.copyFileSync(new URL("../examples/demo-app/before-broken.html", import.meta.url),
+    path.join(workspace, "PRIVATE.html"));
+  const failed = run({ INPUT_STEPS: "click:#open-upgrade-modal" });
+  assert.equal(failed.status, 0, failed.messages);
+  assert.equal(failed.outputs["gate-exit"], "1");
+  assert.equal(failed.outputs.passed, "false");
+  assert.equal(failed.outputs["full-report-dir"], undefined);
+  assert.ok(JSON.parse(fs.readFileSync(failed.outputs["summary-file"], "utf8")).errors > 0);
 });
 
 test("workflow pins uploads and requires explicit consent for a full report", () => {
