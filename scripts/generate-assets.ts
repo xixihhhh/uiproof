@@ -4,6 +4,7 @@ import { withBrowser } from "../src/browser.js";
 import { UIPROOF_VERSION, loadConfigFile } from "../src/config.js";
 import { formatDiffForConsole } from "../src/format/console-formatter.js";
 import { runDiff } from "../src/runner/diff-runner.js";
+import { runSuite } from "../src/runner/suite-runner.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DEMO_DIR = path.join(ROOT, "examples", "demo-app");
@@ -20,6 +21,15 @@ async function main() {
   const cfg = loadConfigFile(path.join(DEMO_DIR, "uiproof.config.json"));
   const tmpOut = path.join(ROOT, ".uiproof-gen");
 
+  const suite = await runSuite({
+    configPath: path.join(DEMO_DIR, "vitals.yaml"),
+    outDir: path.join(tmpOut, "vitals"),
+  });
+  if (!suite.htmlReportPath || suite.routes[0]?.passed !== true || suite.passed) {
+    throw new Error("Expected both a stable control and a failing vitals example.");
+  }
+  fs.writeFileSync(path.join(ASSETS_DIR, "vitals-report.html"),
+    fs.readFileSync(suite.htmlReportPath, "utf8").replace(/[ \t]+$/gm, ""));
   const proofStripPath = path.join(ASSETS_DIR, "proof-strip.png");
   const htmlReportPath = path.join(ASSETS_DIR, "demo-report.html");
 
@@ -27,7 +37,7 @@ async function main() {
     before: path.join(DEMO_DIR, "before-broken.html"),
     after: path.join(DEMO_DIR, "after-fixed.html"),
     viewports: cfg?.viewports,
-    themes: cfg?.themes,
+    themes: ["light", "dark"],
     steps: cfg?.steps,
     privacy: true,
     outDir: tmpOut,
@@ -37,7 +47,7 @@ async function main() {
   });
 
   // The fixture is reachable from the product page but has no independent search intent.
-  const demo = fs.readFileSync(htmlReportPath, "utf8").replaceAll(proofStripPath, "proof-strip.png");
+  const demo = fs.readFileSync(htmlReportPath, "utf8").replaceAll(proofStripPath, "proof-strip.png").replace(/[ \t]+$/gm, "");
   fs.writeFileSync(htmlReportPath, demo.replace("<title>", '<meta name="robots" content="noindex" />\n<link rel="icon" href="data:," />\n<title>'));
 
   console.log(formatDiffForConsole(report));

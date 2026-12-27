@@ -79,6 +79,12 @@ jobs:
         with:
           target: examples/demo-app/after-fixed.html
           config: examples/demo-app/uiproof.config.json
+      - name: Match the release build with server.json
+        if: "startsWith(github.event.head_commit.message, 'release:')"
+        run: |
+          tarball="$(npm pack --silent)"
+          expected="$(node -p 'require("./server.json")._meta["io.modelcontextprotocol.registry/publisher-provided"].sha256')"
+          echo "$expected  $tarball" | sha256sum --check || { sha256sum "$tarball" && exit 1; }
       - name: Check that only aggregate counts were published
         env:
           SUMMARY: ${{ steps.proof.outputs.summary-file }}

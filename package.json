@@ -1,6 +1,6 @@
 {
   "name": "uiproof",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first interactive visual verification, dual-theme light/dark proof, responsive breakpoint matrix & Post-PixelLeak PR proof gate for Coding Agents (Claude Code, Codex, Cursor).",
   "keywords": [
     "visual-testing",
@@ -59,7 +59,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run tests/geometry.test.ts tests/wcag.test.ts tests/privacy.test.ts tests/formatter.test.ts tests/pixel-diff.test.ts tests/themes-matrix.unit.test.ts tests/mcp.test.ts",
-    "test:e2e": "vitest run tests/e2e.browser.test.ts tests/themes-matrix.browser.test.ts",
+    "test:e2e": "vitest run tests/e2e.browser.test.ts tests/themes-matrix.browser.test.ts tests/vitals.browser.test.ts",
     "generate:assets": "node --import tsx scripts/generate-assets.ts"
   },
   "dependencies": {
@@ -68,6 +68,7 @@
     "pixelmatch": "^6.0.0",
     "playwright-core": "^1.52.0",
     "pngjs": "^7.0.0",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

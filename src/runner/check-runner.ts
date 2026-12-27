@@ -1,8 +1,10 @@
 import fs from "node:fs";
+import { writeCaptureReport } from "../visual/capture-report.js";
 import path from "node:path";
 import type { Browser, CDPSession } from "playwright-core";
 import { withBrowser } from "../browser.js";
-import { installClsObserver } from "../checks/probe.js";
+import { installVitalsObserver, resolveVitals } from "../checks/vitals.js";
+import { checkDarkText, rememberThemeText, snapshotThemeText } from "../checks/theme-text.js";
 import {
   DEFAULT_VIEWPORTS,
   UIPROOF_VERSION,
@@ -46,6 +48,7 @@ export async function runCapturesForScenario(
   filePrefix?: string,
   routeName?: string
 ): Promise<ScenarioCapture[]> {
+  const vitals = resolveVitals(options);
   const timeoutMs = options.timeoutMs ?? 15_000;
   const steps = options.steps ?? [];
   const privacyEnabled = options.privacy !== false; // Post-PixelLeak Privacy Shield ON by default!
@@ -68,7 +71,7 @@ export async function runCapturesForScenario(
     const page = await context.newPage();
     // Explicitly apply prefers-color-scheme via CDP Emulation.setEmulatedMedia
     cdpSession = await applyCdpColorScheme(context, page, theme);
-    await installClsObserver(page);
+    await installVitalsObserver(page, vitals.enabled);
 
     page.on("pageerror", (err) => {
       runtimeLogs.push({ level: "pageerror", message: err.message });
@@ -107,12 +110,15 @@ export async function runCapturesForScenario(
         new Set([...(options.maskSelectors ?? []), ...(params.extraMaskSelectors ?? [])])
       );
 
+      if (vitals.enabled) await page.waitForTimeout(vitals.wait);
+      const textSnapshot = options.themes?.length === 2 ? await snapshotThemeText(page) : undefined;
       const postProbe = await runAllProbes(page, {
         viewport,
         theme,
         centerSelectors: mergedCenters,
         centerTolerancePx: options.centerTolerancePx,
-        clsThreshold: options.clsThreshold,
+        clsThreshold: vitals.threshold,
+        vitals: vitals.enabled,
         touchTargetMinPx: options.touchTargetMinPx,
         touchTargetSeverity: options.touchTargetSeverity,
         checkTouchTargets: options.checkTouchTargets,
@@ -121,10 +127,11 @@ export async function runCapturesForScenario(
         includeKeyboardFocus: params.runFocusInPost,
       });
 
-      const combinedIssues =
-        params.preIssues.length > 0
-          ? mergeIssues(params.preIssues, postProbe.issues)
-          : postProbe.issues;
+      // A stronger shift can replace the initial peak and change its attributed element.
+      const prior = params.preIssues.filter(issue =>
+        issue.kind !== "cls" || postProbe.clsScore < Number(issue.metrics?.clsScore)
+      );
+      const combinedIssues = prior.length ? mergeIssues(prior, postProbe.issues) : postProbe.issues;
 
       if (options.stress) {
         const stressIssues = await runStressProbe(page, viewport, options.stressSelectors);
@@ -163,7 +170,7 @@ export async function runCapturesForScenario(
         await restorePrivacyShield(page);
       }
 
-      return {
+      const capture: ScenarioCapture = {
         routeName,
         checkpointName: params.checkpointName,
         viewport,
@@ -172,6 +179,7 @@ export async function runCapturesForScenario(
         url: page.url() || url,
         title: postProbe.title,
         clsScore: postProbe.clsScore,
+        vitals: postProbe.vitals,
         layoutMetrics: postProbe.layoutMetrics,
         issues: combinedIssues,
         privacy,
@@ -181,6 +189,8 @@ export async function runCapturesForScenario(
         screenshotBase64,
         durationMs: Date.now() - params.startedAt,
       };
+      if (textSnapshot) rememberThemeText(capture, textSnapshot);
+      return capture;
     };
 
     const navStarted = Date.now();
@@ -211,7 +221,7 @@ export async function runCapturesForScenario(
         }
       }
       // If steps existed AFTER the final checkpoint, do not discard them unless user only wanted named checkpoints
-      if (captures.length === 0) {
+      if (captures.length === 0 || (vitals.enabled && steps.at(-1)?.type !== "checkpoint")) {
         captures.push(
           await captureSnapshot({
             startedAt: navStarted,
@@ -233,7 +243,8 @@ export async function runCapturesForScenario(
           theme,
           centerSelectors: options.centerSelectors,
           centerTolerancePx: options.centerTolerancePx,
-          clsThreshold: options.clsThreshold,
+          clsThreshold: vitals.threshold,
+          vitals: vitals.enabled,
           touchTargetMinPx: options.touchTargetMinPx,
           touchTargetSeverity: options.touchTargetSeverity,
           checkTouchTargets: options.checkTouchTargets,
@@ -338,6 +349,7 @@ export async function runCheckWithBrowser(
     }
   }
 
+  checkDarkText(captures);
   let errorCount = 0;
   let warningCount = 0;
   for (const cap of captures) {
@@ -383,6 +395,9 @@ export async function runCheckWithBrowser(
     );
   }
 
+  if (!filePrefix && options.outDir) {
+    report.htmlReportPath = writeCaptureReport(options.outDir, captures, options.title);
+  }
   return report;
 }
 

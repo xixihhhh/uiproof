@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+- Paired light and dark suites, theme-specific baselines, offline theme filters and missing text findings.
+- Pre-navigation CLS, LCP and long-task observation with `--vitals`, `--max-cls` and JSON/YAML suite thresholds. CLS uses the peak session window. Source rectangles, deltas and measurements appear in local reports.
+- A reproducible order-summary fixture covers stable loading, delayed shifts, input exclusion and dark-only contrast failures. The action keeps public summaries counts-only.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
@@ -43,7 +49,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Deterministic geometric probes across Desktop (`1440×900`) and Mobile (`390×844`) catching centering offsets (`dx/dy`), horizontal overflow, touch-target violations, and z-index click occlusion.
 - Built-in Post-PixelLeak Privacy Shield (ON by default) masking emails, phones, tokens, JWTs, passwords, and `[data-private]` regions prior to capture, plus local `proof-strip.png` and safe text-only `PR_PROOF.md` generation.
 
-[Unreleased]: https://github.com/xixihhhh/uiproof/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/xixihhhh/uiproof/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/xixihhhh/uiproof/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/xixihhhh/uiproof/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/xixihhhh/uiproof/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/xixihhhh/uiproof/compare/v0.1.0...v0.1.1

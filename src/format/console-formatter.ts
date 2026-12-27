@@ -6,6 +6,7 @@ import type {
   DiffReport,
   MatrixReport,
   SuiteReport,
+  ScenarioCapture,
 } from "../types.js";
 
 const useColor = Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
@@ -17,6 +18,11 @@ const c = {
   yellow: (s: string) => (useColor ? `\x1b[33m${s}\x1b[0m` : s),
   cyan: (s: string) => (useColor ? `\x1b[36m${s}\x1b[0m` : s),
 };
+
+function vitalsLine(cap: ScenarioCapture) {
+  const v = cap.vitals;
+  return v ? `CLS ${v.cls.toFixed(5)} / ${v.maxCls} · LCP ${v.lcpMs === null ? "—" : Math.round(v.lcpMs) + "ms"} · ${v.longTasks.count} long tasks` : "";
+}
 
 export function formatCheckForConsole(report: CheckReport): string {
   const lines: string[] = [];
@@ -44,6 +50,7 @@ export function formatCheckForConsole(report: CheckReport): string {
     lines.push(
       `  ${c.bold(`${cap.viewport.name} (${cap.viewport.width}×${cap.viewport.height}, ${cap.theme})${cpLabel}`)} [${vpStatus}] ${c.dim(`step="${cap.stepLabel}" CLS=${cap.clsScore.toFixed(3)} ${cap.durationMs}ms`)}`
     );
+    if (cap.vitals) lines.push("    " + vitalsLine(cap));
     for (const issue of [...errors, ...warnings]) {
       const icon = issue.severity === "error" ? c.red("✕") : c.yellow("!");
       lines.push(`    ${icon} [${issue.kind}] ${c.bold(issue.selector)} — ${issue.summary}`);
@@ -62,6 +69,7 @@ export function formatCheckForConsole(report: CheckReport): string {
   lines.push(
     `Summary: ${report.errorCount} error(s), ${report.warningCount} warning(s) across ${report.captures.length} capture(s)${darkNote}.`
   );
+  if (report.htmlReportPath) lines.push("Proof Studio · " + report.htmlReportPath);
   if (report.proofSheetPath) {
     lines.push(`Dual-Theme Proof Sheet PNG: ${report.proofSheetPath}`);
   }
@@ -122,6 +130,7 @@ export function formatSuiteForConsole(report: SuiteReport): string {
       lines.push(
         `    • ${cap.viewport.name}(${cap.viewport.width}×${cap.viewport.height}, ${cap.theme}) ${cp} [${capBadge}]`
       );
+      if (cap.vitals) lines.push("      " + vitalsLine(cap));
       for (const issue of errs) {
         lines.push(`      ${c.red("✕")} [${issue.kind}] ${issue.selector} — ${issue.summary}`);
       }
@@ -130,6 +139,7 @@ export function formatSuiteForConsole(report: SuiteReport): string {
 
   lines.push("");
   lines.push(`Summary: ${report.errorCount} error(s), ${report.warningCount} warning(s).`);
+  if (report.htmlReportPath) lines.push("Proof Studio · " + report.htmlReportPath);
   return lines.join("\n");
 }
 
@@ -227,6 +237,7 @@ export function formatMatrixForConsole(report: MatrixReport): string {
   }
 
   lines.push("");
+  if (report.htmlReportPath) lines.push("Proof Studio · " + report.htmlReportPath);
   if (report.proofSheetPath) {
     lines.push(`Responsive Matrix Proof Sheet PNG: ${report.proofSheetPath}`);
   }

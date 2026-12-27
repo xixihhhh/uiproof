@@ -46,6 +46,7 @@ import { runCheck } from "./runner/check-runner.js";
 import { runDiff } from "./runner/diff-runner.js";
 import { runMatrix } from "./runner/matrix-runner.js";
 import { runSuite } from "./runner/suite-runner.js";
+import type { VitalsOptions } from "./types.js";
 
 function stripBase64<T>(data: T): T {
   return JSON.parse(
@@ -53,6 +54,18 @@ function stripBase64<T>(data: T): T {
       k === "screenshotBase64" || k === "diffImageBase64" ? undefined : v
     )
   ) as T;
+}
+
+function vitalsOptions(opts: { vitals?: boolean; maxCls?: string }, cfg?: VitalsOptions | null): VitalsOptions {
+  if (opts.maxCls !== undefined && (!opts.maxCls.trim() || !Number.isFinite(Number(opts.maxCls)) || Number(opts.maxCls) < 0)) {
+    throw new Error("--max-cls must be a finite, non-negative number.");
+  }
+  return {
+    vitals: opts.vitals ?? cfg?.vitals,
+    maxCls: opts.maxCls !== undefined ? Number(opts.maxCls) : cfg?.maxCls,
+    clsThreshold: cfg?.clsThreshold,
+    vitalsWaitMs: cfg?.vitalsWaitMs,
+  };
 }
 
 const program = new Command();
@@ -93,6 +106,8 @@ program
   .option("--title <text>", "Custom title for dual-theme proof sheet PNG")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (target: string, opts) => {
     try {
@@ -141,7 +156,7 @@ program
         title: opts.title,
         saveScreenshots: Boolean(opts.out || opts.sheet),
         executablePath: opts.chrome,
-        clsThreshold: cfg?.clsThreshold,
+        ...vitalsOptions(opts, cfg),
         centerTolerancePx: cfg?.centerTolerancePx,
         baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
       });
@@ -177,7 +192,7 @@ program
   )
   .argument("<target>", "URL (e.g. http://localhost:3000) or local HTML file")
   .option("-w, --widths <list>", "Comma-separated breakpoint widths in px (default: 375,768,1280,1440)", "375,768,1280,1440")
-  .option("-t, --themes <list>", "Color schemes via CDP Emulation.setEmulatedMedia (light, dark, or light,dark)", "light")
+  .option("-t, --themes <list>", "Color schemes via CDP Emulation.setEmulatedMedia (light, dark, or light,dark)")
   .option("-s, --steps <steps...>", "Optional interactive DSL steps to execute before capturing each breakpoint")
   .option("-c, --config <path>", "Path to uiproof.config.json (for auth & probe defaults)")
   .option("--touch-target-min <px>", `Minimum touch target dimension on mobile/tablet widths (default: ${DEFAULT_TOUCH_TARGET_MIN_PX})`, String(DEFAULT_TOUCH_TARGET_MIN_PX))
@@ -195,6 +210,8 @@ program
   .option("--title <text>", "Custom title for the Responsive Proof Sheet PNG")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (target: string, opts) => {
     try {
@@ -239,7 +256,7 @@ program
         saveScreenshots: true,
         title: opts.title,
         executablePath: opts.chrome,
-        clsThreshold: cfg?.clsThreshold,
+        ...vitalsOptions(opts, cfg),
         centerTolerancePx: cfg?.centerTolerancePx,
         baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
       });
@@ -285,6 +302,8 @@ program
   .option("--title <text>", "Custom header title for proof strip & HTML report")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (before: string, after: string, opts) => {
     try {
@@ -328,7 +347,7 @@ program
         htmlReportPath: opts.html,
         title: opts.title,
         executablePath: opts.chrome,
-        clsThreshold: cfg?.clsThreshold,
+        ...vitalsOptions(opts, cfg),
         centerTolerancePx: cfg?.centerTolerancePx,
         baseDir: cfgPath ? path.dirname(cfgPath) : process.cwd(),
       });
@@ -360,6 +379,7 @@ program
   .argument("[configPath]", "Path to uiproof.config.json (default: ./uiproof.config.json)")
   .option("-c, --config <path>", "Explicit path to uiproof.config.json")
   .option("--base-url <url>", "Override baseUrl in config")
+  .option("-t, --themes <list>", "Override route color schemes (light, dark, or light,dark)")
   .option("--route <names...>", "Filter to specific route name(s)")
   .option("--mask <selectors...>", "Additional CSS selectors to mask")
   .option("--mask-currency", "Mask currency figures in Privacy Shield", false)
@@ -367,6 +387,8 @@ program
   .option("-o, --out <dir>", "Output directory for redacted screenshots & suite-report.json")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (configArg: string | undefined, opts) => {
     try {
@@ -375,6 +397,8 @@ program
         configPath: opts.config ?? configArg,
         baseUrl: opts.baseUrl,
         routeFilter: opts.route,
+        themes: opts.themes ? parseThemesOption(opts.themes) : undefined,
+        ...vitalsOptions(opts),
         maskSelectors: parseMaskOption(opts.mask),
         maskCurrency: Boolean(opts.maskCurrency),
         privacy: opts.privacy !== false,
@@ -415,6 +439,8 @@ baselineCmd
   .option("--mask <selectors...>", "CSS selectors to mask during comparisons")
   .option("--no-privacy", "Disable Privacy Shield (not recommended)")
   .option("--json", "Output manifest as JSON", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (name: string, target: string | undefined, opts) => {
     try {
@@ -425,8 +451,9 @@ baselineCmd
         configPath: opts.config,
         config: !target && cfg ? cfg : undefined,
         baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        ...vitalsOptions(opts, target ? cfg : undefined),
         viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
-        themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+        themes: opts.themes ? parseThemesOption(opts.themes) : target ? cfg?.themes : undefined,
         steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
         auth: cfg?.auth,
         maskSelectors: Array.from(
@@ -464,6 +491,8 @@ baselineCmd
   .option("--no-privacy", "Disable Privacy Shield (not recommended)")
   .option("-f, --format <mode>", "Output format: console | agent | json", "console")
   .option("--json", "Shorthand for --format json", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (name: string, target: string | undefined, opts) => {
     try {
@@ -480,6 +509,7 @@ baselineCmd
         configPath: opts.config,
         config: !target && cfg ? cfg : undefined,
         baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        ...vitalsOptions(opts, target ? cfg : undefined),
         viewports: opts.viewports ? parseViewportsOption(opts.viewports) : undefined,
         themes: opts.themes ? parseThemesOption(opts.themes) : undefined,
         steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
@@ -528,6 +558,8 @@ baselineCmd
   .option("--mask <selectors...>", "Additional CSS selectors to mask")
   .option("--no-privacy", "Disable Privacy Shield (not recommended)")
   .option("--json", "Output update summary as JSON", false)
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (name: string, target: string | undefined, opts) => {
     try {
@@ -538,8 +570,9 @@ baselineCmd
         configPath: opts.config,
         config: !target && cfg ? cfg : undefined,
         baselineRootDir: opts.dir ?? cfg?.baselineDir,
+        ...vitalsOptions(opts, target ? cfg : undefined),
         viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
-        themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+        themes: opts.themes ? parseThemesOption(opts.themes) : target ? cfg?.themes : undefined,
         steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
         auth: cfg?.auth,
         maskSelectors: parseMaskOption(opts.mask),
@@ -594,6 +627,8 @@ program
   .option("--title <text>", "Custom PR Markdown heading")
   .option("--artifact-name <name>", "GitHub Actions artifact name prefix", "uiproof-proof-artifacts")
   .option("-o, --out <path>", "Write PR Markdown to file (e.g. PR_PROOF.md) instead of stdout")
+  .option("--vitals", "Observe CLS sources, LCP and long tasks through each checkpoint")
+  .option("--max-cls <score>", "Fail above this CLS score (default 0.1, enables --vitals)")
   .option("--chrome <path>", "Explicit Chrome/Chromium executable path")
   .action(async (opts) => {
     try {
@@ -608,6 +643,7 @@ program
           after: opts.after,
           viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
           themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+          ...vitalsOptions(opts, cfg),
           steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
           maskSelectors: parseMaskOption(opts.mask),
           privacy: true,
@@ -619,6 +655,7 @@ program
           target: opts.target,
           viewports: opts.viewports ? parseViewportsOption(opts.viewports) : cfg?.viewports,
           themes: opts.themes ? parseThemesOption(opts.themes) : cfg?.themes,
+          ...vitalsOptions(opts, cfg),
           steps: opts.steps ? parseStepsOption(opts.steps) : cfg?.steps,
           maskSelectors: parseMaskOption(opts.mask),
           privacy: true,
@@ -628,6 +665,8 @@ program
       } else if (opts.config) {
         report = await runSuite({
           configPath: opts.config,
+          themes: opts.themes ? parseThemesOption(opts.themes) : undefined,
+          ...vitalsOptions(opts),
           maskSelectors: parseMaskOption(opts.mask),
           privacy: true,
           executablePath: opts.chrome,
@@ -668,7 +707,7 @@ program
 
 program
   .command("init")
-  .description("Create a starter v0.3.0 uiproof.config.json in the current directory")
+  .description("Create a starter v0.4.0 uiproof.config.json in the current directory")
   .action(() => {
     const dest = path.resolve(process.cwd(), "uiproof.config.json");
     if (fs.existsSync(dest)) {

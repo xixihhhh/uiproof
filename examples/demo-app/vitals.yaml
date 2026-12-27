@@ -1,0 +1,12 @@
+themes: [light, dark]
+vitals: true
+maxCls: 0.1
+viewports:
+  - { name: checkout, width: 960, height: 700, deviceScaleFactor: 1 }
+routes:
+  - name: stable
+    path: vitals.html
+  - name: jump
+    path: vitals.html#jump
+  - name: dark-bug
+    path: vitals.html#dark-bug

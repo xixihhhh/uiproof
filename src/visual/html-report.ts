@@ -14,7 +14,7 @@ const SHIELD_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 16 16" fill="n
   <path d="M5.75 8.1l1.55 1.55 3.1-3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="round"/>
 </svg>`;
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -96,15 +96,24 @@ export function buildInteractiveHtmlReport(report: DiffReport, title?: string): 
         </div>`
       : "";
 
+  const themes = [...new Set(report.comparisons.map(c => c.theme))];
+  const themePills = themes.length > 1
+    ? `<div class="cp-filter-bar" role="group" aria-label="Captured theme">
+        <span class="cp-label">THEME</span>
+        <button type="button" class="cp-pill active" data-theme-filter="all" aria-pressed="true">All</button>
+        ${themes.map(t => `<button type="button" class="cp-pill" data-theme-filter="${escapeHtml(t)}" aria-pressed="false">${t === "dark" ? "Dark" : "Light"}</button>`).join("")}
+      </div>`
+    : "";
   const tabsHtml = report.comparisons
     .map((cmp, idx) => {
       const openCount = cmp.remainingIssues.length + cmp.newIssues.length;
       const cpVal = cmp.checkpointName || cmp.stepLabel;
       const cpBadge = cmp.checkpointName ? ` · ${cmp.checkpointName}` : "";
       return `
-        <button class="vp-tab ${idx === 0 ? "active" : ""}" data-tab="${idx}" data-cp="${escapeHtml(cpVal)}" type="button">
+        <button class="vp-tab ${idx === 0 ? "active" : ""}" data-tab="${idx}" data-capture-theme="${escapeHtml(cmp.theme)}" data-match="${escapeAttrJson([cmp.routeName, cmp.viewport.name, cpVal])}" data-cp="${escapeHtml(cpVal)}" type="button">
           <span class="tab-dot ${openCount === 0 ? "dot-pass" : "dot-fail"}"></span>
-          <span>${escapeHtml(cmp.viewport.name.toUpperCase())} ${cmp.viewport.width}×${cmp.viewport.height}${escapeHtml(cpBadge)}</span>
+          <span class="theme-badge">${escapeHtml(cmp.theme.toUpperCase())}</span>
+          <span>${cmp.routeName ? escapeHtml(cmp.routeName) + " · " : ""}${escapeHtml(cmp.viewport.name.toUpperCase())} ${cmp.viewport.width}×${cmp.viewport.height}${escapeHtml(cpBadge)}</span>
           <span class="tab-meta">${cmp.diffPercent}%</span>
         </button>
       `;
@@ -164,7 +173,8 @@ export function buildInteractiveHtmlReport(report: DiffReport, title?: string): 
               <div class="step-meta">
                 <span>STEP <code>${escapeHtml(cmp.checkpointName ? `${cmp.checkpointName}` : cmp.stepLabel)}</code></span>
                 <span class="sep" aria-hidden="true">/</span>
-                <span>CLS <code>${cmp.before.clsScore.toFixed(3)} → ${cmp.after.clsScore.toFixed(3)}</code></span>
+                <span>CLS <code>${report.beforeTarget.startsWith("baseline:") ? "" : cmp.before.clsScore.toFixed(3) + " → "}${cmp.after.clsScore.toFixed(3)}</code></span>
+                ${cmp.after.vitals ? `<span>LCP ${cmp.after.vitals.lcpMs === null ? "—" : Math.round(cmp.after.vitals.lcpMs) + "ms"} · ${cmp.after.vitals.longTasks.count} long tasks</span>` : ""}
               </div>
             </div>
           </div>
@@ -634,6 +644,8 @@ export function buildInteractiveHtmlReport(report: DiffReport, title?: string): 
     margin-top: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
     font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted);
   }
+  .vp-tab[hidden]{display:none}
+  .theme-badge{font-size:10px;letter-spacing:.07em;border:1px solid currentColor;padding:2px 5px;border-radius:4px}
 </style>
 </head>
 <body>
@@ -662,6 +674,7 @@ export function buildInteractiveHtmlReport(report: DiffReport, title?: string): 
         <div class="kpi-cell"><div class="kpi-label">PII Redacted</div><div class="kpi-val">${report.privacySummary.totalRedacted}</div></div>
       </section>
 
+      ${themePills}
       ${checkpointPillsHtml}
       <div class="tabs-bar">${tabsHtml}</div>
       ${sectionsHtml}
@@ -708,15 +721,31 @@ export function buildInteractiveHtmlReport(report: DiffReport, title?: string): 
 
   document.querySelectorAll('.cp-pill').forEach(pill => {
     pill.addEventListener('click', () => {
-      const filter = pill.getAttribute('data-cp-filter');
-      document.querySelectorAll('.cp-pill').forEach(p => p.classList.toggle('active', p === pill));
-      let firstVisible = null;
-      document.querySelectorAll('.vp-tab').forEach(tab => {
-        const show = filter === 'all' || tab.getAttribute('data-cp') === filter;
-        tab.hidden = !show;
-        if (show && firstVisible === null) firstVisible = tab.getAttribute('data-tab');
+      const themeClick = pill.hasAttribute('data-theme-filter');
+      const group = themeClick ? '[data-theme-filter]' : '[data-cp-filter]';
+      document.querySelectorAll(group).forEach(p => {
+        p.classList.toggle('active', p === pill);
+        p.setAttribute('aria-pressed', String(p === pill));
       });
-      if (firstVisible !== null) activateTab(firstVisible);
+      let cp = document.querySelector('[data-cp-filter].active')?.dataset.cpFilter ?? 'all';
+      let theme = document.querySelector('[data-theme-filter].active')?.dataset.themeFilter ?? 'all';
+      const tabs = Array.from(document.querySelectorAll('.vp-tab'));
+      const active = document.querySelector('.vp-tab.active');
+      const matches = t => (cp === 'all' || t.dataset.cp === cp) &&
+        (theme === 'all' || t.dataset.captureTheme === theme);
+      if (!tabs.some(matches)) {
+        // A route can opt in to only one theme. Drop the incompatible filter.
+        const other = themeClick ? '[data-cp-filter]' : '[data-theme-filter]';
+        document.querySelectorAll(other).forEach((p, i) => {
+          p.classList.toggle('active', i === 0);
+          p.setAttribute('aria-pressed', String(i === 0));
+        });
+        if (themeClick) cp = 'all'; else theme = 'all';
+      }
+      tabs.forEach(t => t.hidden = !matches(t));
+      const visible = tabs.filter(matches);
+      const next = visible.find(t => t === active) || visible.find(t => t.dataset.match === active?.dataset.match) || visible[0];
+      if (next) activateTab(next.dataset.tab);
     });
   });
 

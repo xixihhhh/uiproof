@@ -45,6 +45,9 @@ export async function runDiff(options: DiffOptions): Promise<DiffReport> {
       saveScreenshots: true,
       timeoutMs: options.timeoutMs,
       clsThreshold: options.clsThreshold,
+      maxCls: options.maxCls,
+      vitals: options.vitals,
+      vitalsWaitMs: options.vitalsWaitMs,
       centerTolerancePx: options.centerTolerancePx,
       baseDir: options.baseDir,
     };

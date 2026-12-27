@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: "24.22.3"
           package-manager-cache: false
 
       - name: Install dependencies
@@ -30,6 +30,8 @@ jobs:
 
       - name: Typecheck, Build & Test
         run: |
+          test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+          npm audit --audit-level=low
           npm run typecheck
           npm run build
           npm test
@@ -52,5 +54,6 @@ jobs:
             "${TARBALL}.sha256" \
             docs/assets/proof-strip.png \
             docs/assets/demo-report.html \
+            docs/assets/vitals-report.html \
             --title "uiproof ${GITHUB_REF_NAME}" \
             --generate-notes

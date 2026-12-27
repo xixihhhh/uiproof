@@ -16,6 +16,7 @@ import type {
   StepAction,
   ThemeMode,
   ViewportSpec,
+  WebVitals,
 } from "../types.js";
 
 export function mergeAuthConfigs(base?: AuthConfig, override?: AuthConfig): AuthConfig | undefined {
@@ -262,6 +263,7 @@ export interface FullProbeParams {
   centerSelectors?: string[];
   centerTolerancePx?: number;
   clsThreshold?: number;
+  vitals?: boolean;
   touchTargetMinPx?: number;
   touchTargetSeverity?: IssueSeverity;
   checkTouchTargets?: boolean;
@@ -276,6 +278,7 @@ export async function runAllProbes(
 ): Promise<{
   title: string;
   clsScore: number;
+  vitals?: WebVitals;
   layoutMetrics: LayoutMetrics;
   issues: CheckIssue[];
 }> {
@@ -284,6 +287,7 @@ export async function runAllProbes(
     centerSelectors: params.centerSelectors,
     centerTolerancePx: params.centerTolerancePx,
     clsThreshold: params.clsThreshold,
+    vitals: params.vitals,
     touchTargetMinPx: params.touchTargetMinPx,
     touchTargetSeverity: params.touchTargetSeverity,
     checkTouchTargets: params.checkTouchTargets,
@@ -315,6 +319,7 @@ export async function runAllProbes(
   return {
     title: dom.title,
     clsScore: dom.clsScore,
+    vitals: dom.vitals,
     layoutMetrics: dom.layoutMetrics,
     issues: allIssues,
   };

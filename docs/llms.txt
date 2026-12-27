@@ -16,12 +16,12 @@
 # Install via Homebrew
 brew install xixihhhh/tap/uiproof
 
-# Or run directly from the v0.3.0 GitHub Release tarball (zero install)
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+# Or run directly from the v0.4.0 GitHub Release tarball (zero install)
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof prove http://localhost:3000 --themes light,dark --out .uiproof --format agent
 
 # Capture 4-Viewport Responsive Breakpoint Matrix (375,768,1280,1440) + Proof Sheet PNG in ONE Chromium session
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --out .uiproof --format agent
 
 # Compare before vs after and generate proof-strip.png + offline 3-mode Proof Studio HTML
@@ -33,7 +33,9 @@ uiproof baseline save billing http://localhost:3000 --steps "click:#open-upgrade
 uiproof baseline compare billing http://localhost:3000 --steps "click:#open-upgrade-modal" --threshold 0.5
 ```
 
-## Core Capabilities (v0.3.0)
+## Core Capabilities (v0.4.0)
+
+Run `uiproof suite examples/demo-app/vitals.yaml --themes light,dark --vitals --max-cls 0.1 --out proof` for an intentional failing example. Switch themes offline in proof/report.html. The CLS gate uses the peak session window, excludes recent input, and includes the largest shift sources with bounding boxes. LCP and long tasks are lab observations. [Report](https://xixihhhh.github.io/uiproof/assets/vitals-report.html)
 
 - **Dual-Theme Light/Dark Proof (`uiproof prove --themes light,dark`)**: Emulates `prefers-color-scheme` directly via CDP `Emulation.setEmulatedMedia`, catching dark-mode text-on-dark WCAG 2.1 AA contrast failures automatically, returning structured per-theme results (`themeResults`, `darkModeContrastFailureCount`), and rendering a side-by-side Retina `theme-proof-sheet.png`.
 - **Responsive Breakpoint Matrix (`uiproof matrix --widths 375,768,1280,1440`)**: Captures all specified breakpoints in ONE headless Chromium session, checking `scrollWidth > innerWidth` horizontal overflow, `<44×44px` touch target sizes on mobile/tablet widths, and WCAG AA contrast/layout probes, compositing a labeled 4-Viewport Responsive Proof Sheet PNG (`matrix-proof-sheet.png`).

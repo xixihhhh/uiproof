@@ -29,7 +29,27 @@
 
 ---
 
-## `v0.3.0` 全新核心能力
+## v0.4.0 同时检查亮暗主题和页面跳动
+
+[打开双主题交互报告](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [本地测试页](examples/demo-app/vitals.html) · [YAML 配置](examples/demo-app/vitals.yaml)
+
+```bash
+uiproof suite examples/demo-app/vitals.yaml --themes light,dark --vitals --out proof
+uiproof pr-markdown --input proof/suite-report.json --out proof/PR_PROOF.md
+uiproof check 'examples/demo-app/vitals.html#late' --viewports 960x700 \
+  --steps 'click:#review;;checkpoint:review' --vitals --max-cls 0.1 --json
+
+uiproof baseline save receipt examples/demo-app/vitals.html --themes light,dark
+uiproof baseline compare receipt 'examples/demo-app/vitals.html#dark-bug' --themes light,dark --out diff
+```
+
+示例故意触发退出码 1。打开 `proof/report.html`，在同一路由、视口和检查点切换主题。稳定页正常，跳动页会定位到订单区，暗色反例会同时报出金额隐藏和配送文字对比度不足。`check`、`suite`、`matrix`、`diff` 和基线命令均可指定主题。命令行优先于路由设置。使用套件基线时，两条命令都指定 `--config routes.yaml`，每个主题单独比对，缺失和多余的截图都会报错。主题间的动态内容和有意替换的文字需人工复核。
+
+`--vitals` 在导航前开始观察，在每个检查点或最后状态额外等待一秒。可在 JSON 或 YAML 设置 `vitalsWaitMs`，也可以增加 `wait` 步骤。CLS 按最严重的连续偏移窗口计分，忽略近期输入引发的偏移。JSON 保留该窗口最大的十次偏移、元素位置、最近测得的 LCP 和长任务统计。数据限于当前顶层页面和观察时段，完整导航会重新计量，无法测得的 LCP 记为 null。
+
+`--max-cls` 会启用详细检测，默认阈值 0.1。配置项为 `vitals: true`、`maxCls: 0.1`，兼容 `clsThreshold`。通过返回 0，检查失败返回 1，输入或执行错误返回 2。GitHub Action 支持 `themes`、`vitals`、`max-cls` 和显式 JSON 配置，默认只上传统计数字。
+
+### `v0.3.0` 起可用的能力
 
 1. **双主题明暗自动验收（`uiproof prove <url> --themes light,dark`）**：通过 CDP `Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: theme }] })` 在单条命令里同时跑完浅色与深色模式的视觉截图、WCAG 2.1 AA 对比度与布局探测，自动抓出暗黑模式「黑字配黑底」对比度失效，输出分主题结构化报告（`themeResults` / `darkModeContrastFailureCount`）与高清并排 **双主题证据图 PNG**（`theme-proof-sheet.png`）。
 2. **4 视口响应式断点矩阵（`uiproof matrix <url> --widths 375,768,1280,1440`）**：在**单个无头 Chromium 会话**中连续采集所有断点（默认 `375,768,1280,1440`，可叠加 `--themes light,dark`），逐一检测横向溢出（`scrollWidth > innerWidth`）、移动端/平板触控目标尺寸（`< 44×44px`）及 WCAG AA 对比度与布局探测，并零原生依赖合成带宽度标签与 PASS/WARN/FAIL 徽章的 **4 视口响应式证据表 PNG**（`matrix-proof-sheet.png`）+ JSON / `<400` Token Agent 报告。
@@ -50,16 +70,16 @@
 # 方式 1：通过 Homebrew 安装
 brew install xixihhhh/tap/uiproof
 
-# 方式 2：通过 GitHub Release v0.3.0 压缩包零安装直接运行
+# 方式 2：通过 GitHub Release v0.4.0 压缩包零安装直接运行
 # 双主题 Light/Dark 验收（自动抓出暗黑模式对比度 Bug）
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof prove http://localhost:3000 \
   --themes light,dark \
   --out .uiproof \
   --format agent
 
 # 4 断点响应式矩阵（375,768,1280,1440）+ 合成 4 视口证据图 PNG
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof matrix http://localhost:3000 \
   --widths 375,768,1280,1440 \
   --themes light,dark \
@@ -138,7 +158,7 @@ jobs:
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
         "uiproof",
         "mcp"
       ]

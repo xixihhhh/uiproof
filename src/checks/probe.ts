@@ -1,3 +1,5 @@
+import { readVitals } from "./vitals.js";
+import type { WebVitals } from "../types.js";
 import type { Page } from "playwright-core";
 import type {
   CheckIssue,
@@ -11,6 +13,7 @@ export interface ProbeConfig {
   viewport: ViewportSpec;
   centerSelectors?: string[];
   centerTolerancePx?: number;
+  vitals?: boolean;
   clsThreshold?: number;
   touchTargetMinPx?: number;
   touchTargetSeverity?: IssueSeverity;
@@ -21,28 +24,10 @@ export interface ProbeConfig {
 export interface ProbeResult {
   title: string;
   clsScore: number;
+  vitals?: WebVitals;
   layoutMetrics: LayoutMetrics;
   issues: CheckIssue[];
 }
-
-const CLS_INIT_SCRIPT = `(() => {
-  window.__uiproofCls = 0;
-  window.__uiproofClsEntries = [];
-  try {
-    const observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) {
-        if (!entry.hadRecentInput && typeof entry.value === "number") {
-          window.__uiproofCls = (window.__uiproofCls || 0) + entry.value;
-          window.__uiproofClsEntries.push({
-            value: entry.value,
-            startTime: entry.startTime,
-          });
-        }
-      }
-    });
-    observer.observe({ type: "layout-shift", buffered: true });
-  } catch (_) {}
-})();`;
 
 const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, checkTouchTargets, touchTargetMinPx, touchTargetSeverity, centerTolerance, extraCenters }) => {
   const issues = [];
@@ -686,21 +671,12 @@ const DOM_PROBE_SCRIPT = `(({ vpWidth, vpHeight, checkTouchTargets, touchTargetM
     }
   }
 
-  const clsScore = Number((window.__uiproofCls || 0).toFixed(4));
   return {
     title: document.title || "",
-    clsScore,
     layoutMetrics,
     issues,
   };
 })`;
-
-/**
- * Installs a buffered CLS PerformanceObserver before document scripts execute.
- */
-export async function installClsObserver(page: Page): Promise<void> {
-  await page.addInitScript(CLS_INIT_SCRIPT);
-}
 
 /**
  * Runs deterministic geometric & DOM runtime checks directly inside the active page.
@@ -730,17 +706,21 @@ export async function runDomProbe(page: Page, config: ProbeConfig): Promise<Prob
 
   const issues: CheckIssue[] = [...raw.issues];
 
-  // CHECK 5: CLS threshold
-  if (raw.clsScore > clsThreshold) {
+  const vitals = await readVitals(page, clsThreshold, Boolean(config.vitals));
+  if (vitals.cls > clsThreshold) {
+    const source = vitals.shifts[0]?.sources[0];
     issues.push({
       id: "cls-1",
       kind: "cls",
       severity: "error",
-      selector: "document",
-      summary: `High Cumulative Layout Shift (CLS=${raw.clsScore.toFixed(3)} > ${clsThreshold})`,
-      details: `Measured unexpected layout shift score of ${raw.clsScore.toFixed(4)} during load and interaction.`,
-      metrics: { clsScore: raw.clsScore, threshold: clsThreshold },
-      fixHint: `Reserve explicit width/height or aspect-ratio for async media, fonts, and dynamic banners.`,
+      selector: source?.selector ?? "document",
+      summary: `CLS ${Number(vitals.cls.toPrecision(6))} exceeds the limit of ${clsThreshold}`,
+      details: source
+        ? `Largest shift moved this element by ${source.dx}px horizontally and ${source.dy}px vertically.`
+        : "Unexpected movement during loading or interaction.",
+      metrics: { clsScore: vitals.cls, threshold: clsThreshold, ...(source && { dx: source.dx, dy: source.dy }) },
+      box: source?.currentRect,
+      fixHint: "Reserve space for async media, fonts and banners before they load.",
     });
   }
 
@@ -767,7 +747,8 @@ export async function runDomProbe(page: Page, config: ProbeConfig): Promise<Prob
 
   return {
     title: raw.title,
-    clsScore: raw.clsScore,
+    clsScore: vitals.cls,
+    vitals: config.vitals ? vitals : undefined,
     layoutMetrics: raw.layoutMetrics,
     issues,
   };

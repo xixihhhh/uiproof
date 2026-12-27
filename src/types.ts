@@ -58,6 +58,7 @@ export type CheckKind =
   | "overflow-clipping"
   | "pointer-occlusion"
   | "cls"
+  | "dark-text-missing"
   | "broken-media"
   | "runtime-error"
   | "touch-target-or-overlap"
@@ -151,7 +152,37 @@ export interface LayoutMetrics {
   hasHorizontalOverflow: boolean;
 }
 
+export interface VitalsOptions {
+  vitals?: boolean;
+  maxCls?: number;
+  /** Backwards-compatible threshold used even when full diagnostics are disabled. */
+  clsThreshold?: number;
+  vitalsWaitMs?: number;
+}
+
+export interface ShiftSource {
+  selector: string;
+  previousRect: BoundingBox;
+  currentRect: BoundingBox;
+  dx: number;
+  dy: number;
+}
+
+export interface WebVitals {
+  cls: number;
+  maxCls: number;
+  shifts: { startTime: number; value: number; sources: ShiftSource[] }[];
+  shiftCount: number;
+  excludedRecentInput: number;
+  lcpMs: number | null;
+  lcpSelector?: string;
+  longTasks: { count: number; totalMs: number; longestMs: number };
+  observedMs: number;
+  supported: string[];
+}
+
 export interface ScenarioCapture {
+  vitals?: WebVitals;
   routeName?: string;
   checkpointName?: string;
   viewport: ViewportSpec;
@@ -182,7 +213,7 @@ export interface ThemeSummary {
   issues: CheckIssue[];
 }
 
-export interface CheckOptions {
+export interface CheckOptions extends VitalsOptions {
   target: string;
   viewports?: ViewportSpec[];
   themes?: ThemeMode[];
@@ -205,12 +236,12 @@ export interface CheckOptions {
   title?: string;
   executablePath?: string;
   timeoutMs?: number;
-  clsThreshold?: number;
   centerTolerancePx?: number;
   baseDir?: string;
 }
 
 export interface CheckReport {
+  htmlReportPath?: string;
   tool: "uiproof";
   version: string;
   timestamp: string;
@@ -228,7 +259,7 @@ export interface CheckReport {
 
 export type BreakpointCategory = "mobile" | "tablet" | "laptop" | "desktop";
 
-export interface MatrixOptions {
+export interface MatrixOptions extends VitalsOptions {
   target: string;
   widths?: Array<number | ViewportSpec>;
   themes?: ThemeMode[];
@@ -248,7 +279,6 @@ export interface MatrixOptions {
   title?: string;
   executablePath?: string;
   timeoutMs?: number;
-  clsThreshold?: number;
   centerTolerancePx?: number;
   baseDir?: string;
 }
@@ -276,6 +306,7 @@ export interface MatrixBreakpointResult {
 }
 
 export interface MatrixReport {
+  htmlReportPath?: string;
   tool: "uiproof";
   version: string;
   timestamp: string;
@@ -297,7 +328,7 @@ export interface MatrixReport {
   durationMs: number;
 }
 
-export interface DiffOptions {
+export interface DiffOptions extends VitalsOptions {
   before: string;
   after: string;
   viewports?: ViewportSpec[];
@@ -317,7 +348,6 @@ export interface DiffOptions {
   htmlReportPath?: string;
   executablePath?: string;
   timeoutMs?: number;
-  clsThreshold?: number;
   centerTolerancePx?: number;
   pixelThreshold?: number;
   title?: string;
@@ -360,7 +390,7 @@ export interface DiffReport {
   htmlReportPath?: string;
 }
 
-export interface RouteSpec {
+export interface RouteSpec extends VitalsOptions {
   name: string;
   path?: string;
   url?: string;
@@ -376,7 +406,7 @@ export interface RouteSpec {
   stressSelectors?: string[];
 }
 
-export interface UiproofConfigFile {
+export interface UiproofConfigFile extends VitalsOptions {
   baseUrl?: string;
   auth?: AuthConfig;
   viewports?: ViewportSpec[];
@@ -390,14 +420,14 @@ export interface UiproofConfigFile {
   probes?: ProbeFlags;
   stress?: boolean;
   stressSelectors?: string[];
-  clsThreshold?: number;
   centerTolerancePx?: number;
   baselineDir?: string;
   diffThreshold?: number;
   routes?: RouteSpec[];
 }
 
-export interface SuiteOptions {
+export interface SuiteOptions extends VitalsOptions {
+  themes?: ThemeMode[];
   configPath?: string;
   config?: UiproofConfigFile;
   baseUrl?: string;
@@ -422,6 +452,8 @@ export interface RouteRunResult {
 }
 
 export interface SuiteReport {
+  themeResults?: ThemeSummary[];
+  htmlReportPath?: string;
   tool: "uiproof";
   version: string;
   timestamp: string;
@@ -466,6 +498,7 @@ export interface BaselineManifest {
 }
 
 export interface BaselineComparisonItem {
+  vitals?: WebVitals;
   key: string;
   routeName?: string;
   checkpointName?: string;

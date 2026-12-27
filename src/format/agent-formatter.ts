@@ -5,6 +5,7 @@ import type {
   DiffReport,
   MatrixReport,
   SuiteReport,
+  ScenarioCapture,
 } from "../types.js";
 
 /**
@@ -12,6 +13,13 @@ import type {
  */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
+}
+
+function vitalsLine(captures: ScenarioCapture[]): string[] {
+  const worst = captures.filter(c => c.vitals).sort((a, b) => b.clsScore - a.clsScore)[0];
+  if (!worst?.vitals) return [];
+  const v = worst.vitals;
+  return [`VITALS ${worst.viewport.name}/${worst.theme} CLS=${v.cls.toFixed(5)}/${v.maxCls} LCP=${v.lcpMs === null ? "n/a" : Math.round(v.lcpMs) + "ms"} longTasks=${v.longTasks.count}`];
 }
 
 function formatCssCompact(css?: CheckIssue["css"]): string {
@@ -39,6 +47,7 @@ function formatMetricsCompact(metrics?: CheckIssue["metrics"]): string {
     "darkModeContrastFailure",
     "failedFamily",
     "clsScore",
+    "threshold",
     "minDimPx",
     "requiredPx",
     "deltaOverflowPx",
@@ -63,7 +72,8 @@ const KIND_PRIORITY: Record<CheckIssue["kind"], number> = {
   "overflow-clipping": 7,
   "broken-media": 8,
   "runtime-error": 9,
-  cls: 10,
+  cls: 0,
+  "dark-text-missing": 1,
   "touch-target-or-overlap": 11,
   "stress-regression": 12,
 };
@@ -98,6 +108,7 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
     `UIPROOF ${status} | errors=${report.errorCount} warnings=${report.warningCount}${darkTag} | target=${report.target}`,
     `PRIVACY: ${report.privacySummary.summary}`,
   ];
+  lines.push(...vitalsLine(report.captures));
   if (report.themeResults && report.themeResults.length > 1) {
     const themeSummaryStr = report.themeResults
       .map(
@@ -135,7 +146,7 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
 
   if (grouped.size === 0) {
     lines.push("CHECKS: 0 geometric, WCAG AA, keyboard-focus, font, or runtime regressions detected.");
-    return lines.join("\n");
+    return lines.join("\n").slice(0, maxTokenBudget * 4);
   }
 
   const ordered = orderDistinctKindsFirst(Array.from(grouped.values()));
@@ -162,7 +173,7 @@ export function formatCheckForAgent(report: CheckReport, maxTokenBudget = 380): 
     emitted++;
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, maxTokenBudget * 4);
 }
 
 /**
@@ -201,7 +212,7 @@ export function formatDiffForAgent(report: DiffReport, maxTokenBudget = 380): st
     }
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, maxTokenBudget * 4);
 }
 
 /**
@@ -214,6 +225,7 @@ export function formatSuiteForAgent(report: SuiteReport, maxTokenBudget = 380): 
     `PRIVACY: ${report.privacySummary.summary}`,
   ];
 
+  lines.push(...vitalsLine(report.routes.flatMap(r => r.captures)));
   const maxChars = maxTokenBudget * 4;
   for (const route of report.routes) {
     const rLine = `- ROUTE ${route.routeName} [${route.passed ? "PASS" : "FAIL"}] captures=${route.captures.length} errors=${route.errorCount}`;
@@ -222,7 +234,7 @@ export function formatSuiteForAgent(report: SuiteReport, maxTokenBudget = 380): 
 
     const routeIssues = route.captures.flatMap((c) =>
       c.issues.map((issue) => ({
-        tag: `${c.checkpointName ?? c.stepLabel}@${c.viewport.name}`,
+        tag: `${c.checkpointName ?? c.stepLabel}@${c.viewport.name}/${c.theme}`,
         issue,
       }))
     );
@@ -231,13 +243,13 @@ export function formatSuiteForAgent(report: SuiteReport, maxTokenBudget = 380): 
       const l = `  [${issue.severity.toUpperCase()}][${issue.kind}] ${tag} :: ${issue.selector}${formatMetricsCompact(issue.metrics)} -> ${issue.fixHint}`;
       if ([...lines, l].join("\n").length > maxChars) {
         lines.push("... truncated to stay within <400 token budget.");
-        return lines.join("\n");
+        return lines.join("\n").slice(0, maxTokenBudget * 4);
       }
       lines.push(l);
     }
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, maxTokenBudget * 4);
 }
 
 /**
@@ -273,7 +285,7 @@ export function formatBaselineCompareForAgent(
     }
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, maxTokenBudget * 4);
 }
 
 /**
@@ -334,5 +346,5 @@ export function formatMatrixForAgent(report: MatrixReport, maxTokenBudget = 380)
     emitted++;
   }
 
-  return lines.join("\n");
+  return lines.join("\n").slice(0, maxTokenBudget * 4);
 }

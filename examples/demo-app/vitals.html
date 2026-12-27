@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order summary · UIProof stability fixture</title>
+<style>
+  body { margin:0; font:18px/1.5 system-ui; color:#14202c; background:#fff }
+  main { box-sizing:border-box; height:48vh; padding:4vw; background:#eff4fa }
+  h1 { margin:0; font-size:2rem }
+  button { padding:14px 20px; color:#fff; background:#17445d; border:none; border-radius:6px }
+  button:focus-visible { outline:3px solid #0084a8; outline-offset:3px }
+  @media(prefers-color-scheme:dark) {
+    body { color:#fff; background:#121923 }
+    main { background:#172b40 }
+    button { color:#172b40; background:#fff }
+    .broken #total { visibility:hidden }
+    .broken #delivery { color:#1a2d41 }
+  }
+</style>
+<div id="banner"></div>
+<main id="order">
+  <h1>Order summary</h1>
+  <p id="delivery">Standard delivery</p>
+  <p id="total">Total · 29 credits</p>
+  <button id="review">Review delivery</button>
+</main>
+<script>
+  const mode = location.hash.slice(1);
+  const banner = document.getElementById("banner");
+  function shift() { banner.style.height = "34vh"; }
+  if (mode === "dark-bug") document.body.className = "broken";
+  if (mode === "jump") {
+    // Let at least one frame paint before inserting unreserved space.
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      shift();
+      const until = performance.now() + 85;
+      while (performance.now() < until) { /* synthetic long task */ }
+    }, 160)));
+  }
+  document.getElementById("review").onclick = () => {
+    if (mode === "recent") shift();
+    if (mode === "late") setTimeout(shift, 650);
+  };
+</script>
+</html>

@@ -307,6 +307,25 @@ export function generatePrMarkdown(
     );
   }
 
+  const snapshots = isDiffReport(report) ? report.comparisons.map(c => c.after)
+    : isBaselineCompareReport(report) ? report.comparisons
+    : isSuiteReport(report) ? report.routes.flatMap(r => r.captures)
+    : isMatrixReport(report) ? report.breakpoints.map(b => b.capture)
+    : report.captures;
+  const measured = snapshots.filter(c => c.vitals);
+  if (measured.length) {
+    lines.push("", "### Web Vitals", "",
+      "| Capture | CLS / limit | Largest shift source | LCP | Long tasks |",
+      "| :--- | :---: | :--- | ---: | ---: |");
+    for (const cap of measured) {
+      const v = cap.vitals!;
+      const source = v.shifts[0]?.sources[0];
+      const label = [cap.routeName, cap.viewport.name, cap.theme, cap.checkpointName].filter(Boolean).join(" · ");
+      const moved = source ? `${escapeCell(source.selector)} (Δx ${source.dx}px, Δy ${source.dy}px)` : "—";
+      lines.push(`| ${escapeCell(label)} | ${v.cls > v.maxCls ? "**FAIL** " : ""}${v.cls.toFixed(5)} / ${v.maxCls} | ${moved} | ${v.lcpMs === null ? "—" : Math.round(v.lcpMs) + " ms"} | ${v.supported.includes("longtask") ? v.longTasks.count : "—"} |`);
+    }
+  }
+
   lines.push(
     "",
     "### Post-PixelLeak Artifact Handling",

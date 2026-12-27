@@ -61,6 +61,7 @@ export {
   buildResponsiveMatrixHtml,
   renderResponsiveMatrixPng,
 } from "./visual/compositor.js";
+export { buildCaptureReport, writeCaptureReport } from "./visual/capture-report.js";
 export { buildInteractiveHtmlReport, writeInteractiveHtmlReport } from "./visual/html-report.js";
 export {
   estimateTokens,

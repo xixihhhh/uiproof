@@ -24,18 +24,18 @@ OPTION B · Install via Homebrew or Release Tarball & Run Dual-Theme / Matrix
 ----------------------------------------------------------------------------
   brew install xixihhhh/tap/uiproof
 
-  # Or zero-install from GitHub Release v0.3.0 tarball:
-  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof prove http://localhost:3000 --themes light,dark --out .uiproof
-  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --out .uiproof
-  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out .uiproof/PR_PROOF.md
+  # Or zero-install from GitHub Release v0.4.0 tarball:
+  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof prove http://localhost:3000 --themes light,dark --out .uiproof
+  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --out .uiproof
+  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out .uiproof/PR_PROOF.md
 
 Inspect PR_PROOF.md, screenshots, URLs and local paths before sharing any
 proof. Keep private material off public repositories and image hosts.
 
 OPTION C · Local Golden Baselines + 8-Tool Stdio MCP Loop
 ---------------------------------------------------------
-  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof baseline save main http://localhost:3000 --mask ".live-clock"
-  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof baseline compare main http://localhost:3000 --threshold 0.5
+  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof baseline save main http://localhost:3000 --mask ".live-clock"
+  npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof baseline compare main http://localhost:3000 --threshold 0.5
 
 Or connect \`uiproof mcp\` so your Coding Agent calls uiproof_check, uiproof_matrix,
 uiproof_audit_a11y, uiproof_baseline_compare, and uiproof_run_suite in <400 tokens.

@@ -43,6 +43,14 @@ inputs:
     description: "Comma-separated widths for matrix mode (default: 375,768,1280,1440)"
     required: false
     default: "375,768,1280,1440"
+  vitals:
+    description: "Measure layout shifts, LCP and long tasks at each checkpoint"
+    required: false
+    default: "false"
+  max-cls:
+    description: "Fail above this layout shift score. Enables vitals."
+    required: false
+    default: ""
   themes:
     description: "Comma-separated color schemes via CDP (light, dark, or light,dark)"
     required: false
@@ -120,6 +128,8 @@ runs:
         INPUT_VIEWPORTS: ${{ inputs.viewports }}
         INPUT_WIDTHS: ${{ inputs.widths }}
         INPUT_THEMES: ${{ inputs.themes }}
+        INPUT_VITALS: ${{ inputs.vitals }}
+        INPUT_MAX_CLS: ${{ inputs.max-cls }}
         INPUT_STEPS: ${{ inputs.steps }}
         INPUT_MASK: ${{ inputs.mask }}
         INPUT_OUT_DIR: ${{ inputs.out-dir }}

@@ -480,7 +480,7 @@ describe("v0.3.0 Real Chromium Dual-Theme CDP & Responsive Breakpoint Matrix E2E
     const version = execFileSync(process.execPath, [CLI_BIN, "--version"], {
       encoding: "utf8",
     }).trim();
-    expect(version).toBe("0.3.0");
+    expect(version).toBe("0.4.0");
 
     // `uiproof prove --themes light,dark --json` exits 1 on dark-mode contrast bug & returns JSON
     let proveExit = 0;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>uiproof — Local-First Interactive Visual Verification &amp; Post-PixelLeak PR Proof Gate</title>
 <meta name="description" content="Compare browser states across viewports and themes, inspect pixel differences and review accessibility checks." />
-<meta property="og:title" content="uiproof v0.3.0 — Stop Letting Coding Agents Lie About UI" />
+<meta property="og:title" content="uiproof v0.4.0 — Stop Letting Coding Agents Lie About UI" />
 <meta property="og:description" content="Local-first dual-theme Light/Dark CDP proof, 4-viewport responsive matrix, WCAG AA & focus probing, local golden baselines & Post-PixelLeak PR proof gate." />
 <meta property="og:image" content="https://xixihhhh.github.io/uiproof/assets/social-preview.png" />
 <meta property="og:url" content="https://xixihhhh.github.io/uiproof/" />
@@ -353,7 +353,7 @@
       "name": "uiproof",
       "url": "https://xixihhhh.github.io/uiproof/",
       "description": "Compare browser states across viewports and themes, inspect pixel differences and review accessibility checks.",
-      "softwareVersion": "0.3.0",
+      "softwareVersion": "0.4.0",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS, Windows, Linux",
       "license": "https://opensource.org/licenses/MIT",
@@ -362,7 +362,7 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "downloadUrl": "https://github.com/xixihhhh/uiproof/releases/tag/v0.3.0"
+      "downloadUrl": "https://github.com/xixihhhh/uiproof/releases/tag/v0.4.0"
     },
     {
       "@type": "SoftwareSourceCode",
@@ -372,7 +372,7 @@
       "description": "Compare browser states across viewports and themes, inspect pixel differences and review accessibility checks.",
       "license": "https://opensource.org/licenses/MIT",
       "programmingLanguage": "TypeScript",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "targetProduct": {
         "@id": "https://xixihhhh.github.io/uiproof/#app"
       }
@@ -391,7 +391,7 @@
           <circle cx="12" cy="12" r="2" fill="#DC2626"/>
         </svg>
         <span>uiproof</span>
-        <span class="brand-ver">v0.3.0</span>
+        <span class="brand-ver">v0.4.0</span>
       </a>
       <nav class="nav-right" aria-label="Primary">
         <a class="nav-link" href="assets/demo-report.html">3-Mode Studio</a>
@@ -412,19 +412,19 @@
               <path d="M8 1.5L2.5 3.75V7.8c0 3.35 2.35 5.8 5.5 6.7 3.15-.9 5.5-3.35 5.5-6.7V3.75L8 1.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
               <path d="M5.75 8.1l1.55 1.55 3.1-3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="round"/>
             </svg>
-            <span>Post-PixelLeak Proof Gate · v0.3.0 · Dual-Theme CDP &amp; 4-Viewport Matrix</span>
+            <span>Post-PixelLeak Proof Gate · v0.4.0 · Dual Themes &amp; Web Vitals</span>
           </div>
           <h1>Stop letting Coding Agents lie about UI.</h1>
           <p class="hero-lead">
-            Deterministic dual-theme Light/Dark CDP proof, 4-viewport responsive breakpoint matrix (375/768/1280/1440),
-            WCAG 2.1 AA contrast &amp; real keyboard Tab focus probing, local SHA-256 golden baselines, and a 3-mode offline Proof Studio — with local screenshot redaction and a counts-only CI summary by default.
+            Check light and dark themes, locate layout shifts and compare saved baselines across breakpoints.
+            Review contrast, keyboard focus, LCP and long tasks in an offline report. CI shares only counts by default.
           </p>
           <div class="cta-row">
             <a class="btn btn-primary" href="assets/demo-report.html">Open 3-Mode Proof Studio →</a>
-            <a class="btn btn-secondary" href="https://github.com/xixihhhh/uiproof">Star on GitHub</a>
+            <a class="btn btn-secondary" href="assets/vitals-report.html">Explore Web Vitals →</a>
           </div>
           <div class="cmd-strip">
-            <code id="hero-cmd">brew install xixihhhh/tap/uiproof &amp;&amp; uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark</code>
+            <code id="hero-cmd">brew install xixihhhh/tap/uiproof &amp;&amp; uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --vitals --out proof</code>
             <button class="cmd-copy" id="hero-copy" type="button">Copy</button>
           </div>
         </div>
@@ -554,7 +554,7 @@
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
         "uiproof",
         "mcp"
       ]
@@ -568,13 +568,13 @@
 brew install xixihhhh/tap/uiproof
 
 # 1. Dual-theme Light/Dark CDP proof (catches dark-mode text-on-dark contrast failures!)
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof prove http://localhost:3000 --themes light,dark --out .uiproof --format agent
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof prove http://localhost:3000 --themes light,dark --vitals --out .uiproof --format agent
 
 # 2. 4-Viewport Responsive Breakpoint Matrix (375,768,1280,1440) + Proof Sheet PNG in 1 session
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --out .uiproof --format agent
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --out .uiproof --format agent
 
 # 3. Generate PR_PROOF.md for local review
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out PR_PROOF.md</pre>
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof pr-markdown --input .uiproof/matrix-report.json --out PR_PROOF.md</pre>
           </div>
 
           <div class="setup-panel" data-setup-panel="ci">
@@ -606,14 +606,14 @@ jobs:
       <div class="wrap">
         <div class="section-kicker">Comparison / Proof Gate Matrix</div>
         <div class="section-head">
-          <h2>How uiproof v0.3.0 compares.</h2>
+          <h2>How uiproof v0.4.0 compares.</h2>
         </div>
         <div class="matrix-wrap">
           <table>
             <thead>
               <tr>
                 <th>Capability</th>
-                <th class="col-uiproof">uiproof v0.3.0</th>
+                <th class="col-uiproof">uiproof v0.4.0</th>
                 <th>renderlint</th>
                 <th>proofshot</th>
                 <th>Percy / Chromatic</th>
@@ -684,7 +684,7 @@ jobs:
   </main>
 
   <footer class="wrap">
-    <span>MIT LICENSE · UIPROOF v0.3.0 · BY @XIXIHHHH</span>
+    <span>MIT LICENSE · UIPROOF v0.4.0 · BY @XIXIHHHH</span>
     <div class="foot-links">
       <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
       <a href="assets/demo-report.html">3-Mode Proof Studio</a>

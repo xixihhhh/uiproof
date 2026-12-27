@@ -95,8 +95,11 @@ function run() {
     fs.writeFileSync(empty, "{}", { flag: "wx" });
     args.push("--config", empty);
   }
+  if (!["true", "false"].includes(env.INPUT_VITALS || "false")) throw new Error("Invalid vitals setting");
+  if (env.INPUT_VITALS === "true") args.push("--vitals");
+  if (env.INPUT_MAX_CLS) args.push("--max-cls=" + env.INPUT_MAX_CLS);
   for (const key of ["viewports", "themes", "steps", "mask"]) {
-    if (mode === "suite" && key !== "mask") continue;
+    if (mode === "suite" && key !== "mask" && key !== "themes") continue;
     if (mode === "matrix" && key === "viewports") continue;
     const value = env["INPUT_" + key.toUpperCase()];
     if (value) args.push("--" + key + "=" + value);

@@ -16,13 +16,13 @@ body:
       label: Minimal Reproduction
       description: Command, config, or minimal HTML snippet that reproduces the issue.
       placeholder: |
-        npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz uiproof prove ./repro.html --themes light,dark --format agent
+        npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz uiproof prove ./repro.html --themes light,dark --format agent
     validations:
       required: true
   - type: input
     id: env
     attributes:
       label: Environment
-      placeholder: "macOS 15 / Node 22 / Chrome 135 / uiproof 0.3.0"
+      placeholder: "macOS 15 / Node 22 / Chrome 135 / uiproof 0.4.0"
     validations:
       required: true

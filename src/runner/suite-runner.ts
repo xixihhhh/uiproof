@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { writeCaptureReport } from "../visual/capture-report.js";
 import path from "node:path";
 import type { Browser } from "playwright-core";
 import { withBrowser } from "../browser.js";
@@ -19,7 +20,8 @@ import type {
   ThemeMode,
   UiproofConfigFile,
 } from "../types.js";
-import { runCapturesForScenario } from "./check-runner.js";
+import { checkDarkText } from "../checks/theme-text.js";
+import { runCapturesForScenario, summarizeByTheme } from "./check-runner.js";
 import { mergeAuthConfigs } from "./context.js";
 
 function resolveSuiteConfig(options: SuiteOptions): {
@@ -87,7 +89,7 @@ export async function runSuiteWithBrowser(
       : config.viewports?.length
         ? config.viewports
         : DEFAULT_VIEWPORTS;
-    const themes: ThemeMode[] = route.themes?.length
+    const themes: ThemeMode[] = options.themes?.length ? options.themes : route.themes?.length
       ? route.themes
       : config.themes?.length
         ? config.themes
@@ -126,7 +128,7 @@ export async function runSuiteWithBrowser(
           {
             target: url,
             viewports: [viewport],
-            themes: [theme],
+            themes,
             steps,
             auth,
             privacy,
@@ -140,7 +142,10 @@ export async function runSuiteWithBrowser(
             outDir: options.outDir,
             saveScreenshots: options.saveScreenshots ?? Boolean(options.outDir),
             timeoutMs: options.timeoutMs,
-            clsThreshold: config.clsThreshold,
+            vitals: options.vitals ?? route.vitals ?? config.vitals,
+            vitalsWaitMs: options.vitalsWaitMs ?? route.vitalsWaitMs ?? config.vitalsWaitMs,
+            maxCls: options.maxCls ?? route.maxCls ?? config.maxCls,
+            clsThreshold: options.clsThreshold ?? route.clsThreshold ?? config.clsThreshold,
             centerTolerancePx: config.centerTolerancePx,
             baseDir,
           },
@@ -151,6 +156,7 @@ export async function runSuiteWithBrowser(
       }
     }
 
+    checkDarkText(routeCaptures);
     let rErrors = 0;
     let rWarnings = 0;
     for (const cap of routeCaptures) {
@@ -175,7 +181,9 @@ export async function runSuiteWithBrowser(
     });
   }
 
+  const captures = routeResults.flatMap(r => r.captures);
   const report: SuiteReport = {
+    themeResults: summarizeByTheme(captures, [...new Set(captures.map(c => c.theme))]),
     tool: "uiproof",
     version: UIPROOF_VERSION,
     timestamp: new Date().toISOString(),
@@ -193,6 +201,7 @@ export async function runSuiteWithBrowser(
 
   if (options.outDir) {
     fs.mkdirSync(options.outDir, { recursive: true });
+    report.htmlReportPath = writeCaptureReport(options.outDir, captures);
     const stripped = JSON.parse(
       JSON.stringify(report, (k, v) =>
         k === "screenshotBase64" || k === "diffImageBase64" ? undefined : v

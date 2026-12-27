@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { parse as parseYaml } from "yaml";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type {
@@ -9,7 +10,7 @@ import type {
   ViewportSpec,
 } from "./types.js";
 
-export const UIPROOF_VERSION = "0.3.0";
+export const UIPROOF_VERSION = "0.4.0";
 
 export const DEFAULT_MATRIX_WIDTHS = [375, 768, 1280, 1440] as const;
 export const DEFAULT_TOUCH_TARGET_MIN_PX = 44;
@@ -34,6 +35,16 @@ export function normalizeTargetUrl(target: string, cwd = process.cwd()): string 
   }
   const absPath = path.isAbsolute(trimmed) ? trimmed : path.resolve(cwd, trimmed);
   if (!fs.existsSync(absPath)) {
+    // Local fixtures can address distinct states by fragment, like HTTP routes.
+    const hash = trimmed.indexOf("#");
+    if (hash > 0) {
+      const file = path.resolve(cwd, trimmed.slice(0, hash));
+      if (fs.existsSync(file)) {
+        const url = pathToFileURL(file);
+        url.hash = trimmed.slice(hash + 1);
+        return url.href;
+      }
+    }
     throw new Error(`Target file not found: ${absPath}`);
   }
   return pathToFileURL(absPath).href;
@@ -332,7 +343,13 @@ export function loadConfigFile(configPath?: string, cwd = process.cwd()): Uiproo
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) {
       const content = fs.readFileSync(candidate, "utf8");
-      return JSON.parse(content) as UiproofConfigFile;
+      const cfg = /\.ya?ml$/i.test(candidate)
+        ? parseYaml(content, { maxAliasCount: 0, prettyErrors: false })
+        : JSON.parse(content);
+      if (!cfg || typeof cfg !== "object" || Array.isArray(cfg)) {
+        throw new Error("Expected a configuration object in " + candidate);
+      }
+      return cfg as UiproofConfigFile;
     }
   }
   return null;

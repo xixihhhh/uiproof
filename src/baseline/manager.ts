@@ -23,12 +23,13 @@ import type {
   UiproofConfigFile,
   ViewportDiffResult,
   ViewportSpec,
+  VitalsOptions,
 } from "../types.js";
 import { renderProofStripPng } from "../visual/compositor.js";
 import { writeInteractiveHtmlReport } from "../visual/html-report.js";
 import { comparePngBuffers } from "../visual/pixel-diff.js";
 
-export interface BaselineRunOptions {
+export interface BaselineRunOptions extends VitalsOptions {
   name: string;
   target?: string;
   configPath?: string;
@@ -83,11 +84,16 @@ async function captureTargetOrSuite(
   browser: Browser,
   options: BaselineRunOptions
 ): Promise<{ targetLabel: string; captures: ScenarioCapture[] }> {
-  const useSuite = Boolean(options.config?.routes?.length || (!options.target && options.configPath));
+  const useSuite = Boolean(options.config?.routes?.length || (!options.target && (options.configPath || options.config?.baseUrl)));
 
   if (useSuite) {
     const suite = await runSuiteWithBrowser(browser, {
       configPath: options.configPath,
+      themes: options.themes,
+      vitals: options.vitals,
+      maxCls: options.maxCls,
+      clsThreshold: options.clsThreshold,
+      vitalsWaitMs: options.vitalsWaitMs,
       config: options.config,
       baseUrl: options.baseUrl,
       privacy: options.privacy,
@@ -112,6 +118,10 @@ async function captureTargetOrSuite(
     viewports: options.viewports?.length ? options.viewports : DEFAULT_VIEWPORTS,
     themes: options.themes?.length ? options.themes : ["light"],
     steps: options.steps,
+    vitals: options.vitals,
+    maxCls: options.maxCls,
+    clsThreshold: options.clsThreshold,
+    vitalsWaitMs: options.vitalsWaitMs,
     auth: options.auth,
     privacy: options.privacy !== false,
     maskCurrency: options.maskCurrency,
@@ -142,6 +152,9 @@ function writeBaselineSnapshot(
   const now = new Date().toISOString();
   const entries: BaselineEntry[] = [];
   const usedFiles = new Set<string>();
+  if (new Set(captures.map(buildBaselineEntryKey)).size !== captures.length) {
+    throw new Error("Baseline keys collide. Give each route, viewport and checkpoint a distinct name.");
+  }
 
   for (const cap of captures) {
     const key = buildBaselineEntryKey(cap);
@@ -302,9 +315,9 @@ export async function updateBaseline(options: BaselineRunOptions): Promise<Basel
   return withBrowser({ executablePath: options.executablePath }, async (browser) => {
     const { targetLabel, captures } = await captureTargetOrSuite(browser, {
       ...options,
-      target: options.target ?? prev.target,
+      target: options.target ?? (prev.entries.some(e => e.routeName) ? undefined : prev.target),
       viewports: derivedViewports,
-      themes: derivedThemes,
+      themes: options.themes ?? (options.config?.routes?.some(r => r.themes?.length) ? undefined : derivedThemes),
       maskSelectors: mergedMasks,
     });
 
@@ -383,9 +396,9 @@ export async function compareBaseline(options: BaselineRunOptions): Promise<Base
   return withBrowser({ executablePath: options.executablePath }, async (browser) => {
     const { targetLabel, captures } = await captureTargetOrSuite(browser, {
       ...options,
-      target: options.target ?? manifest.target,
+      target: options.target ?? (manifest.entries.some(e => e.routeName) ? undefined : manifest.target),
       viewports: derivedViewports,
-      themes: derivedThemes,
+      themes: options.themes ?? (options.config?.routes?.some(r => r.themes?.length) ? undefined : derivedThemes),
       maskSelectors: mergedMasks,
     });
 
@@ -463,6 +476,7 @@ export async function compareBaseline(options: BaselineRunOptions): Promise<Base
         viewport: entry.viewport,
         theme: entry.theme,
         stepLabel: current.stepLabel,
+        vitals: current.vitals,
         baselineFile: baselineFilePath,
         baselineSha256: entry.sha256,
         currentSha256: currentSha,
@@ -510,7 +524,7 @@ export async function compareBaseline(options: BaselineRunOptions): Promise<Base
     const overallDiffPercent = comparisons.length
       ? Number((diffSum / comparisons.length).toFixed(2))
       : 0;
-    const visualPassed = failedVisualCount === 0 && missingKeys.length === 0;
+    const visualPassed = failedVisualCount === 0 && missingKeys.length === 0 && extraKeys.length === 0;
     const passed = integrityPassed && visualPassed && totalErrorCount === 0;
     const privacySummary = mergePrivacyAudits(captures.map((c) => c.privacy));
 

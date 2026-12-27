@@ -30,7 +30,31 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 
 ---
 
-## What's New in `v0.3.0`
+## Check both themes and catch layout shifts in v0.4.0
+
+[Try the offline example report](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [Test page](examples/demo-app/vitals.html) · [Suite YAML](examples/demo-app/vitals.yaml)
+
+```bash
+uiproof suite examples/demo-app/vitals.yaml --themes light,dark --vitals --out proof
+uiproof pr-markdown --input proof/suite-report.json --out proof/PR_PROOF.md
+uiproof check 'examples/demo-app/vitals.html#late' --viewports 960x700 \
+  --steps 'click:#review;;checkpoint:review' --vitals --max-cls 0.1 --json
+```
+
+The example deliberately fails with exit code 1. Open `proof/report.html` and switch themes on the same route, viewport and checkpoint. The stable route passes, the jump route moves the order summary, and the dark-only regression hides the total and breaks delivery contrast. Use `--themes light,dark` with `check`, `suite`, `matrix`, `diff` and `baseline compare`. The CLI overrides route themes. Each pass runs contrast and focus checks. Paired scans also compare matching text elements for hidden or transparent labels. Dynamic content and intentional substitutions need review.
+
+```bash
+uiproof baseline save receipt examples/demo-app/vitals.html --themes light,dark
+uiproof baseline compare receipt 'examples/demo-app/vitals.html#dark-bug' --themes light,dark --out diff
+```
+
+Each baseline uses a separate key per route, checkpoint, viewport and theme. Missing or extra keys fail comparison. For suites, pass `--config routes.yaml` to both commands instead of a target.
+
+**Measurement window.** A buffered observer starts before navigation. `--vitals` waits one second at each checkpoint, or at the final state when there are no checkpoints. Set `vitalsWaitMs` in JSON/YAML or add a `wait` step for slower pages. The [CLS score](https://web.dev/articles/cls) uses the largest burst of unexpected shifts, with gaps below one second and a five-second window. Recent input is excluded. JSON retains the ten largest shifts in that window, source selectors and rectangles, the latest observed LCP and long-task statistics. This is a lab sample of the current top-level document. A full navigation starts a new observation. LCP may be unavailable, especially on textless pages.
+
+`--max-cls` enables diagnostics and sets the failure threshold (default `0.1`). Use `vitals: true` and `maxCls: 0.1` in JSON/YAML. The existing `clsThreshold` remains supported. Exit codes are 0 for pass, 1 for failed checks, 2 for invalid input or probe failure. The composite action accepts `vitals`, `max-cls` and `themes` with an explicit JSON config. It still publishes only counts by default.
+
+### Included since `v0.3.0`
 
 1. **Dual-Theme Light/Dark Proof (`uiproof prove <url> --themes light,dark`)** — Uses Chrome DevTools Protocol `Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: theme }] })` to run full visual + WCAG 2.1 AA contrast + layout probes in BOTH light and dark themes from a single command. Automatically catches dark-mode text-on-dark contrast failures, emits per-theme structured `themeResults` + `darkModeContrastFailureCount`, and renders a side-by-side Retina **Dual-Theme Proof Sheet PNG** (`theme-proof-sheet.png`).
 2. **Responsive Breakpoint Matrix Proof (`uiproof matrix <url> --widths 375,768,1280,1440`)** — Captures all specified breakpoints (default `375,768,1280,1440`) in **ONE shared headless Chromium session**, checking horizontal overflow (`scrollWidth > innerWidth`), mobile/tablet touch target sizes (`< 44×44px`), and WCAG AA contrast/layout probes at each width. Composites a crisp labeled **4-Viewport Responsive Proof Sheet PNG** (`matrix-proof-sheet.png`) with width badges, PASS/WARN/FAIL indicators, and agent-friendly JSON / `<400`-token output.
@@ -47,7 +71,7 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 
 ## Comparison
 
-| Capability | **uiproof v0.3.0** | `renderlint` | `proofshot` | Percy / Chromatic |
+| Capability | **uiproof v0.4.0** | `renderlint` | `proofshot` | Percy / Chromatic |
 | :--- | :---: | :---: | :---: | :---: |
 | **Dual-theme Light/Dark CDP proof (`--themes light,dark`) + dark contrast** | ✅ **Built-in** | ❌ No | ❌ No | ⚠️ Manual stories |
 | **4-Viewport Responsive Breakpoint Matrix (`375/768/1280/1440`) + Proof Sheet** | ✅ **1 session** | ❌ No | ❌ No | ❌ Paid cloud |
@@ -68,15 +92,15 @@ Auto-detects installed Chrome, Edge, or Chromium (no forced 300MB download) and 
 # Option 1: Install via Homebrew (macOS / Linux)
 brew install xixihhhh/tap/uiproof
 
-# Option 2: Run directly from GitHub Release v0.3.0 tarball (zero install)
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+# Option 2: Run directly from GitHub Release v0.4.0 tarball (zero install)
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof prove http://localhost:3000 \
   --themes light,dark \
   --out .uiproof \
   --format agent
 
 # 4-Viewport Responsive Breakpoint Matrix (375, 768, 1280, 1440) in ONE Chromium session
-npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz \
+npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz \
   uiproof matrix http://localhost:3000 \
   --widths 375,768,1280,1440 \
   --themes light,dark \
@@ -179,7 +203,7 @@ The default artifact is `uiproof-summary` and contains only `summary.json` with 
       "args": [
         "-y",
         "--package",
-        "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
+        "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
         "uiproof",
         "mcp"
       ]
@@ -208,7 +232,7 @@ uiproof baseline update <name> [target]       # Update existing golden baseline 
 uiproof baseline list                         # List local golden baselines
 uiproof pr-markdown [options]                 # Emit Post-PixelLeak safe PR_PROOF.md tables (deltas, matrix, themes, PII)
 uiproof pr-guide                              # Print safe PR & GitHub Actions artifact guide
-uiproof init                                  # Scaffold starter v0.3.0 uiproof.config.json
+uiproof init                                  # Scaffold starter v0.4.0 uiproof.config.json
 uiproof mcp                                   # Start built-in 8-tool stdio MCP server
 ```
 

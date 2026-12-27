@@ -44,11 +44,17 @@ export function createUiproofMcpServer(): McpServer {
     version: UIPROOF_VERSION,
   });
 
+  const vitalsInputs = {
+    vitals: z.boolean().optional().describe("Collect layout shifts, LCP and long tasks at each checkpoint"),
+    maxCls: z.number().nonnegative().optional().describe("Fail above this CLS score (default 0.1)"),
+  };
+
   // Tool 1: uiproof_check
   server.tool(
     "uiproof_check",
     "Run deterministic geometric, dual-theme light/dark CDP (prefers-color-scheme), WCAG 2.1 AA contrast, real keyboard Tab focus & sticky-header occlusion, font-load, and runtime UI checks across viewports with Post-PixelLeak Privacy Shield ON by default. Returns <400-token repair payload + per-theme results + local screenshot/proof sheet paths.",
     {
+      ...vitalsInputs,
       target: z.string().describe("URL (http://localhost:3000) or local HTML file path"),
       viewports: z
         .string()
@@ -72,6 +78,8 @@ export function createUiproofMcpServer(): McpServer {
     },
     async (args) => {
       const report = await runCheck({
+        vitals: args.vitals,
+        maxCls: args.maxCls,
         target: args.target,
         viewports: parseViewportsOption(args.viewports),
         themes: parseThemesOption(args.themes),
@@ -92,6 +100,7 @@ export function createUiproofMcpServer(): McpServer {
             type: "text",
             text: `${agentSummary}\n\nJSON_META=${JSON.stringify({
               passed: compactJson.passed,
+              htmlReportPath: report.htmlReportPath,
               themes: compactJson.themes,
               errorCount: compactJson.errorCount,
               warningCount: compactJson.warningCount,
@@ -412,6 +421,8 @@ export function createUiproofMcpServer(): McpServer {
     "uiproof_run_suite",
     "Run a multi-route, multi-checkpoint declarative verification suite from uiproof.config.json (or inline JSON config) with auth injection (cookies, headers, localStorage, storageState) and full interaction DSL.",
     {
+      ...vitalsInputs,
+      themes: z.string().optional().describe("Override all route color schemes, e.g. light,dark"),
       configPath: z
         .string()
         .optional()
@@ -438,6 +449,9 @@ export function createUiproofMcpServer(): McpServer {
         : undefined;
 
       const report = await runSuite({
+        vitals: args.vitals,
+        maxCls: args.maxCls,
+        themes: args.themes ? parseThemesOption(args.themes) : undefined,
         configPath: args.configPath,
         config: parsedConfig,
         baseUrl: args.baseUrl,
@@ -454,6 +468,7 @@ export function createUiproofMcpServer(): McpServer {
             type: "text",
             text: `${formatSuiteForAgent(report)}\n\nJSON_META=${JSON.stringify({
               passed: report.passed,
+              htmlReportPath: report.htmlReportPath,
               routeCount: report.routeCount,
               captureCount: report.captureCount,
               errorCount: report.errorCount,

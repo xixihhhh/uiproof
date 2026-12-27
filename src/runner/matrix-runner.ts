@@ -17,7 +17,9 @@ import type {
   ScenarioCapture,
   ThemeMode,
 } from "../types.js";
+import { writeCaptureReport } from "../visual/capture-report.js";
 import { renderResponsiveMatrixPng } from "../visual/compositor.js";
+import { checkDarkText } from "../checks/theme-text.js";
 import { runCapturesForScenario, summarizeByTheme } from "./check-runner.js";
 
 /**
@@ -51,7 +53,7 @@ export async function runMatrixWithBrowser(
         {
           target: options.target,
           viewports: [viewport],
-          themes: [theme],
+          themes,
           steps: options.steps,
           auth: options.auth,
           privacy: options.privacy,
@@ -67,66 +69,74 @@ export async function runMatrixWithBrowser(
           saveScreenshots: needScreenshotBuffers,
           timeoutMs: options.timeoutMs,
           clsThreshold: options.clsThreshold,
+          maxCls: options.maxCls,
+          vitals: options.vitals,
+          vitalsWaitMs: options.vitalsWaitMs,
           centerTolerancePx: options.centerTolerancePx,
           baseDir: options.baseDir,
         },
         "matrix"
       );
 
-      const cap = caps[caps.length - 1]!;
-      allCaptures.push(cap);
-
-      const errorCount = cap.issues.filter((i) => i.severity === "error").length;
-      const warningCount = cap.issues.filter((i) => i.severity === "warning").length;
-      const wcagContrastErrors = cap.issues.filter(
-        (i) => i.kind === "wcag-contrast" && i.severity === "error"
-      ).length;
-      const darkModeContrastFailures = theme === "dark" ? wcagContrastErrors : 0;
-      const smallTouchTargetCount = cap.issues.filter(
-        (i) => i.kind === "touch-target-or-overlap" && Boolean(i.metrics?.undersizedTouchTarget)
-      ).length;
-
-      const overflowIssue = cap.issues.find((i) => i.kind === "horizontal-overflow");
-      const scrollWidth =
-        cap.layoutMetrics?.scrollWidth ??
-        (typeof overflowIssue?.metrics?.scrollWidth === "number"
-          ? overflowIssue.metrics.scrollWidth
-          : viewport.width);
-      const innerWidth =
-        cap.layoutMetrics?.innerWidth ??
-        (typeof overflowIssue?.metrics?.innerWidth === "number"
-          ? overflowIssue.metrics.innerWidth
-          : viewport.width);
-      const horizontalOverflowPx =
-        cap.layoutMetrics?.horizontalOverflowPx ??
-        (typeof overflowIssue?.metrics?.overflowPx === "number"
-          ? overflowIssue.metrics.overflowPx
-          : 0);
-      const hasHorizontalOverflow =
-        cap.layoutMetrics?.hasHorizontalOverflow ?? Boolean(overflowIssue);
-
-      breakpoints.push({
-        label: viewport.name,
-        category: categorizeBreakpointWidth(viewport.width),
-        viewport,
-        theme,
-        passed: errorCount === 0,
-        errorCount,
-        warningCount,
-        scrollWidth,
-        innerWidth,
-        horizontalOverflowPx,
-        hasHorizontalOverflow,
-        touchTargetChecked,
-        touchTargetMinPx,
-        smallTouchTargetCount,
-        wcagContrastErrors,
-        darkModeContrastFailures,
-        clsScore: cap.clsScore,
-        screenshotPath: cap.screenshotPath,
-        capture: cap,
-      });
+      allCaptures.push(...caps);
     }
+  }
+
+  checkDarkText(allCaptures);
+  for (const cap of allCaptures) {
+    const { viewport, theme } = cap;
+    const touchTargetChecked = Boolean(viewport.isMobile || viewport.width <= 820);
+
+    const errorCount = cap.issues.filter((i) => i.severity === "error").length;
+    const warningCount = cap.issues.filter((i) => i.severity === "warning").length;
+    const wcagContrastErrors = cap.issues.filter(
+      (i) => i.kind === "wcag-contrast" && i.severity === "error"
+    ).length;
+    const darkModeContrastFailures = theme === "dark" ? wcagContrastErrors : 0;
+    const smallTouchTargetCount = cap.issues.filter(
+      (i) => i.kind === "touch-target-or-overlap" && Boolean(i.metrics?.undersizedTouchTarget)
+    ).length;
+
+    const overflowIssue = cap.issues.find((i) => i.kind === "horizontal-overflow");
+    const scrollWidth =
+      cap.layoutMetrics?.scrollWidth ??
+      (typeof overflowIssue?.metrics?.scrollWidth === "number"
+        ? overflowIssue.metrics.scrollWidth
+        : viewport.width);
+    const innerWidth =
+      cap.layoutMetrics?.innerWidth ??
+      (typeof overflowIssue?.metrics?.innerWidth === "number"
+        ? overflowIssue.metrics.innerWidth
+        : viewport.width);
+    const horizontalOverflowPx =
+      cap.layoutMetrics?.horizontalOverflowPx ??
+      (typeof overflowIssue?.metrics?.overflowPx === "number"
+        ? overflowIssue.metrics.overflowPx
+        : 0);
+    const hasHorizontalOverflow =
+      cap.layoutMetrics?.hasHorizontalOverflow ?? Boolean(overflowIssue);
+
+    breakpoints.push({
+      label: viewport.name,
+      category: categorizeBreakpointWidth(viewport.width),
+      viewport,
+      theme,
+      passed: errorCount === 0,
+      errorCount,
+      warningCount,
+      scrollWidth,
+      innerWidth,
+      horizontalOverflowPx,
+      hasHorizontalOverflow,
+      touchTargetChecked,
+      touchTargetMinPx,
+      smallTouchTargetCount,
+      wcagContrastErrors,
+      darkModeContrastFailures,
+      clsScore: cap.clsScore,
+      screenshotPath: cap.screenshotPath,
+      capture: cap,
+    });
   }
 
   const errorCount = breakpoints.reduce((sum, b) => sum + b.errorCount, 0);
@@ -174,6 +184,7 @@ export async function runMatrixWithBrowser(
 
   if (options.outDir) {
     fs.mkdirSync(options.outDir, { recursive: true });
+    report.htmlReportPath = writeCaptureReport(options.outDir, allCaptures, options.title);
     const stripped = JSON.parse(
       JSON.stringify(report, (k, v) =>
         k === "screenshotBase64" || k === "diffImageBase64" ? undefined : v

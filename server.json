@@ -3,16 +3,16 @@
   "name": "io.github.xixihhhh/uiproof",
   "title": "UIProof",
   "description": "Check layouts, accessibility and visual changes in a local browser across themes and screen sizes.",
-  "version": "0.3.0",
-  "websiteUrl": "https://github.com/xixihhhh/uiproof/blob/v0.3.0/README.md#claude-code--cursor--codex-mcp-config",
+  "version": "0.4.0",
+  "websiteUrl": "https://github.com/xixihhhh/uiproof/blob/v0.4.0/README.md#claude-code--cursor--codex-mcp-config",
   "repository": {
     "url": "https://github.com/xixihhhh/uiproof",
     "source": "github"
   },
   "_meta": {
     "io.modelcontextprotocol.registry/publisher-provided": {
-      "releaseUrl": "https://github.com/xixihhhh/uiproof/releases/download/v0.3.0/uiproof-0.3.0.tgz",
-      "sha256": "4e5a816a5dee82ce1cc28944d3681c09d4b7997794b4c747be1e143345027c16",
+      "releaseUrl": "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
+      "sha256": "a9db6c4eb53dcfa6a5b2692d0fd94df7afde22c7e175e277b05d768adc86c061",
       "localCommand": {
         "command": "uiproof",
         "args": [
