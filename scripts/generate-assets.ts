@@ -36,6 +36,10 @@ async function main() {
     title: "uiproof / Acme Cloud Billing PR #412 Proof Studio",
   });
 
+  // The fixture is reachable from the product page but has no independent search intent.
+  const demo = fs.readFileSync(htmlReportPath, "utf8");
+  fs.writeFileSync(htmlReportPath, demo.replace("<title>", '<meta name="robots" content="noindex" />\n<link rel="icon" href="data:," />\n<title>'));
+
   console.log(formatDiffForConsole(report));
 
   // Generate 2026 Gallery Warm Alabaster 1280x640 GitHub Social Preview embedding the REAL upgraded proof-strip.png
