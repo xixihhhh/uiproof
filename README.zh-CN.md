@@ -38,7 +38,7 @@
 
 ### `v0.2.0` 基础能力一并包含
 
-- **多路由多检查点声明式套件引擎（`uiproof suite`）**、**本地 SHA-256 黄金基线（`uiproof baseline save|compare|update`）**、**动态区域 `--mask`**、**3 模式离线对比工作室（`report.html`）**、**Post-PixelLeak 隐私护盾** 与 **可复用 GitHub Action（`uses: xixihhhh/uiproof@v0.3.0`）**。
+- **多路由多检查点声明式套件引擎（`uiproof suite`）**、**本地 SHA-256 黄金基线（`uiproof baseline save|compare|update`）**、**动态区域 `--mask`**、**3 模式离线对比工作室（`report.html`）**、**Post-PixelLeak 隐私护盾** 与 **可复用 GitHub Action（[`action.yml`](action.yml)）**。
 
 ---
 
@@ -94,25 +94,37 @@ node dist/cli.js pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR
 
 ---
 
-## 在 GitHub Actions 中使用（`action.yml`）
+## 在 GitHub Actions 中使用
+
+**v0.3.0 旧标签没有以下保护。** 请固定到下方提交，将 `public/index.html` 换成自己的测试页面。Action 会安装锁定的浏览器版本并执行页面脚本，请使用不带密钥的隔离环境、合成数据和已获授权的目标。
 
 ```yaml
 name: UI Proof Gate
 on: [pull_request]
+permissions:
+  contents: read
 jobs:
   uiproof:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: xixihhhh/uiproof@v0.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          mode: matrix # check | diff | matrix | suite | baseline-compare
-          target: http://localhost:3000
+          persist-credentials: false
+      - uses: xixihhhh/uiproof@5c374b7d3061c040ead81ac4a35dd85d45dd7d17
+        with:
+          mode: matrix
+          target: public/index.html
           widths: "375,768,1280,1440"
           themes: "light,dark"
-          out-dir: .uiproof
-          artifact-name: uiproof-proof-artifacts
+          upload-full-report: 'false'
 ```
+
+默认附件 `uiproof-summary` 只有一个 `summary.json`，只含整数计数，保留三天。步骤摘要显示结果和计数。截图、完整报告和 `PR_PROOF.md` 留在运行机器上。分享前请核对网址、页面文字和文件路径。[有仓库读取权限的登录用户都能下载附件](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts)。
+
+- 支持 `check`、`matrix`、`diff`、`suite` 和 `baseline-compare`。套件模式需要明确传入 `config`，其他模式只在显式指定时读取配置。保留隐私保护。
+- 仅在确认内容可以共享时设置 `upload-full-report: 'true'`，额外上传保留三天的 `uiproof-full`。同一次工作流里多次检查请设置不同的 `artifact-name` 前缀。
+- 用 `passed`、`summary-file`、`artifacts-dir` 和 `markdown-path` 读取结果。`out-dir` 可将报告存到本地新建的子目录。已有文件不会被上传。检查失败仍会使作业失败。
 
 ---
 

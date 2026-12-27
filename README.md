@@ -41,7 +41,7 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 
 - **Declarative Multi-Route Suites (`uiproof suite`)** with auth injection (`cookies`, `headers`, `localStorage`, `storageState`) and full interaction DSL (`click`, `dblclick`, `fill`, `select`, `hover`, `press`, `scroll`, `waitForSelector`, `waitForTimeout`, named `checkpoint`).
 - **Local SHA-256 Golden Baselines (`uiproof baseline save|compare|update`)** with `--threshold` and dynamic `--mask "<css-selector>"` exclusion.
-- **3-Mode Offline Proof Studio (`report.html`)**, safe text-only **`PR_PROOF.md`**, and reusable GitHub Action **`uses: xixihhhh/uiproof@v0.3.0`** (supports `check | diff | matrix | suite | baseline-compare`).
+- **3-Mode Offline Proof Studio (`report.html`)**, local text-only **`PR_PROOF.md`**, and reusable GitHub Action **[`action.yml`](action.yml)** (supports `check | diff | matrix | suite | baseline-compare`).
 
 ---
 
@@ -55,7 +55,7 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 | **Modal centering (`dx/dy`), z-index occlusion & Tailwind/Framer `transform`** | ✅ **Built-in** | ❌ No | ❌ No | ❌ No |
 | **WCAG 2.1 AA contrast + real Tab sticky-header occlusion + `<44px` touch** | ✅ **Built-in** | ❌ No | ❌ No | ❌ No |
 | **Local SHA-256 Golden Baselines + dynamic `--mask`** | ✅ **Zero-SaaS** | ❌ No | ❌ No | ❌ Paid cloud |
-| **Post-PixelLeak Privacy Shield (auto PII redaction, zero uploads)** | ✅ **ON by default** | ❌ No | ❌ Public upload | ❌ Cloud upload |
+| **Privacy Shield (local screenshot redaction)** | ✅ **ON by default** | ❌ No | ❌ Public upload | ❌ Cloud upload |
 | **3-Mode Offline Proof Studio + 8-Tool Stdio MCP + Reusable Action** | ✅ **Built-in** | ❌ No | ❌ Raw PNGs | ❌ Hosted UI |
 
 ---
@@ -133,28 +133,37 @@ node dist/cli.js pr-markdown --input .uiproof/diff-report.json --out .uiproof/PR
 
 ---
 
-## Reusable GitHub Action (Post-PixelLeak Compliant)
+## Reusable GitHub Action
 
-Use `xixihhhh/uiproof@v0.3.0` directly in CI. It supports `check`, `diff`, `matrix`, `suite`, and `baseline-compare`, emits `PR_PROOF.md` to `$GITHUB_STEP_SUMMARY`, and uploads redacted PNGs & Proof Studio HTML **exclusively as private workflow artifacts**:
+The **v0.3.0** tag predates these safeguards. Pin the reviewed revision below, replace `public/index.html` with your test page and run in an isolated job without secrets. The action installs its locked browser revision and runs page JavaScript. Use synthetic data and authorized targets.
 
 ```yaml
 name: UI Proof Gate
 on: [pull_request]
-
+permissions:
+  contents: read
 jobs:
   uiproof:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: xixihhhh/uiproof@v0.3.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          mode: matrix # check | diff | matrix | suite | baseline-compare
-          target: http://localhost:3000
+          persist-credentials: false
+      - uses: xixihhhh/uiproof@5c374b7d3061c040ead81ac4a35dd85d45dd7d17
+        with:
+          mode: matrix
+          target: public/index.html
           widths: "375,768,1280,1440"
           themes: "light,dark"
-          out-dir: .uiproof
-          artifact-name: uiproof-proof-artifacts
+          upload-full-report: 'false'
 ```
+
+The default artifact is `uiproof-summary` and contains only `summary.json` with integer counts. It expires after three days. The step summary shows the result and counts. The full report, screenshots and `PR_PROOF.md` stay on the runner. Review URLs, page text and paths before sharing any report. [Repository readers can download artifacts](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts).
+
+- Use `check`, `matrix`, `diff`, `suite` or `baseline-compare`. Supply `config` explicitly for suites. Other modes ignore workspace configuration unless requested. Keep privacy enabled.
+- Only set `upload-full-report: 'true'` for reviewed, non-sensitive content. This adds a separate three-day `uiproof-full` artifact containing files from this run only. Use different `artifact-name` prefixes for multiple checks.
+- Read `passed`, `summary-file`, `artifacts-dir` and `markdown-path` from the action outputs. Set `out-dir` for a local copy in a fresh subdirectory. Existing files are never included in an upload. A failed check still fails the job.
 
 ---
 

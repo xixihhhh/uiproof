@@ -15,7 +15,7 @@ Install once via Homebrew (`brew install xixihhhh/tap/uiproof`) or invoke zero-i
 - After responsive layout, grid, nav, or mobile work (run `uiproof matrix <url> --widths 375,768,1280,1440` to verify zero horizontal overflow & `>= 44×44px` mobile/tablet touch targets and generate a labeled 4-Viewport Responsive Proof Sheet PNG).
 - After implementing or fixing modals, dialogs, drawers, dropdowns, popovers, or animations (catches Tailwind `translate` vs Framer Motion `transform` conflicts!).
 - After stacking-context / `z-index` edits (catches transparent overlays blocking clicks via `elementsFromPoint`).
-- Before opening a PR that needs Before/After visual proof or regression gating (generates local redacted `proof-strip.png`, `matrix-proof-sheet.png`, `theme-proof-sheet.png`, 3-mode offline Proof Studio `report.html`, and safe `PR_PROOF.md` — zero public uploads!).
+- Before opening a PR that needs Before/After visual proof or regression gating (generates local redacted `proof-strip.png`, `matrix-proof-sheet.png`, `theme-proof-sheet.png`, 3-mode offline Proof Studio `report.html`, and `PR_PROOF.md` for local review).
 
 ## Core Workflows
 
@@ -80,4 +80,4 @@ When connected as an MCP server, prefer calling:
 ## Hard Security Rules (Post-PixelLeak)
 
 1. Keep Privacy Shield enabled (default) — NEVER pass `--no-privacy` on screenshots containing real user/staging data.
-2. NEVER upload screenshots to public third-party hosts or public GitHub repos; attach `.uiproof/proof-strip.png` or `.uiproof/matrix-proof-sheet.png` inside private PRs or use `uses: xixihhhh/uiproof@v0.3.0` for private GitHub Actions workflow artifacts (`uiproof pr-guide`).
+2. Keep screenshots and detailed reports local. Pin `uses: xixihhhh/uiproof@5c374b7d3061c040ead81ac4a35dd85d45dd7d17` for the three-day counts-only artifact. Never enable `upload-full-report` for sensitive content. Repository readers can download artifacts.
