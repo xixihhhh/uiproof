@@ -2,7 +2,9 @@
 
 # uiproof
 
-**Stop letting Coding Agents lie that “the modal is centered” — or ship invisible dark-mode text, broken mobile layouts, and leaked internal screenshots.**
+**[Open the dual-theme + CLS report · 128 KB](https://xixihhhh.github.io/uiproof/assets/vitals-report.html)**
+
+In 10 seconds, select **dark-bug → dark** to see the missing order total, then **jump** to see the order shift 238 px. This capture fails the 0.1 CLS limit with a score of **0.203**.
 
 Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-viewport responsive breakpoint matrix, WCAG 2.1 AA &amp; keyboard focus probing, local SHA-256 golden baselines, and Post-PixelLeak PR proof gate for **Claude Code**, **Codex**, and **Cursor**.
 
@@ -12,13 +14,13 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803D.svg)](LICENSE)
 [![Node >= 20](https://img.shields.io/badge/node-%3E%3D20-0C0C0E.svg)](package.json)
 
-[Live 3-Mode Proof Studio](https://xixihhhh.github.io/uiproof/assets/demo-report.html) · [Landing Page](https://xixihhhh.github.io/uiproof/) · [简体中文](README.zh-CN.md) · [Security Policy](SECURITY.md)
+[Landing Page](https://xixihhhh.github.io/uiproof/) · [简体中文](README.zh-CN.md) · [Security Policy](SECURITY.md)
 
 </div>
 
 ---
 
-### Interactive 3-Mode Offline Proof Studio (`uiproof diff` on [`examples/demo-app/`](examples/demo-app/))
+### Interactive 3-Mode Offline Proof Studio · 9.1 MB (`uiproof diff` on [`examples/demo-app/`](examples/demo-app/))
 
 <p align="center">
   <a href="https://xixihhhh.github.io/uiproof/assets/demo-report.html">
@@ -32,7 +34,9 @@ Local-first interactive visual verification, dual-theme Light/Dark CDP proof, 4-
 
 ## Check both themes and catch layout shifts in v0.4.0
 
-[Try the offline example report](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [Test page](examples/demo-app/vitals.html) · [Suite YAML](examples/demo-app/vitals.yaml)
+[Open the 128 KB example report](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [Test page](examples/demo-app/vitals.html) · [Suite YAML](examples/demo-app/vitals.yaml)
+
+`uiproof init` only creates `uiproof.config.json`. To capture screenshots, run `prove`, `matrix` or `suite` with Chrome, Edge or Chromium installed locally. Run the examples below from the repository root with the CLI installed. **Exit code `1` is expected for `vitals.yaml`** because the suite includes deliberately broken pages. Exit code `2` indicates a setup or execution error.
 
 ```bash
 uiproof suite examples/demo-app/vitals.yaml --themes light,dark --vitals --out proof
@@ -41,7 +45,7 @@ uiproof check 'examples/demo-app/vitals.html#late' --viewports 960x700 \
   --steps 'click:#review;;checkpoint:review' --vitals --max-cls 0.1 --json
 ```
 
-The example deliberately fails with exit code 1. Open `proof/report.html` and switch themes on the same route, viewport and checkpoint. The stable route passes, the jump route moves the order summary, and the dark-only regression hides the total and breaks delivery contrast. Use `--themes light,dark` with `check`, `suite`, `matrix`, `diff` and `baseline compare`. The CLI overrides route themes. Each pass runs contrast and focus checks. Paired scans also compare matching text elements for hidden or transparent labels. Dynamic content and intentional substitutions need review.
+Open `proof/report.html` and switch themes on the same route, viewport and checkpoint. The stable route passes, the jump route moves the order summary, and the dark-only regression hides the total and breaks delivery contrast. Use `--themes light,dark` with `check`, `suite`, `matrix`, `diff` and `baseline compare`. The CLI overrides route themes. Each pass runs contrast and focus checks. Paired scans also compare matching text elements for hidden or transparent labels. Dynamic content and intentional substitutions need review.
 
 ```bash
 uiproof baseline save receipt examples/demo-app/vitals.html --themes light,dark
@@ -86,7 +90,7 @@ Each baseline uses a separate key per route, checkpoint, viewport and theme. Mis
 
 ## 10-Second Quick Start
 
-Auto-detects installed Chrome, Edge, or Chromium (no forced 300MB download) and passes `--use-mock-keychain` automatically on macOS.
+Start your app at `http://localhost:3000` or substitute its URL below. UIProof detects a local Chrome, Edge or Chromium installation. `uiproof init` writes a starter config only. Run `prove` to capture the page.
 
 ```bash
 # Option 1: Install via Homebrew (macOS / Linux)
@@ -122,7 +126,7 @@ node dist/cli.js matrix examples/demo-app/after-fixed.html \
   --widths 375,768,1280,1440 \
   --out .uiproof/matrix
 
-# 3. Catch all 5 real bugs (modal, occlusion, 390px overflow, WCAG AA, sticky-header focus) in <400 tokens
+# 3. Expect exit 1 on this deliberately broken page. Catch all 5 real bugs (modal, occlusion, 390px overflow, WCAG AA, sticky-header focus) in <400 tokens
 node dist/cli.js check examples/demo-app/before-broken.html \
   --config examples/demo-app/uiproof.config.json \
   --format agent

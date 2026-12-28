@@ -394,7 +394,7 @@
         <span class="brand-ver">v0.4.0</span>
       </a>
       <nav class="nav-right" aria-label="Primary">
-        <a class="nav-link" href="assets/demo-report.html">3-Mode Studio</a>
+        <a class="nav-link" href="assets/vitals-report.html">128 KB report</a>
         <a class="nav-link hide-sm" href="#install">MCP &amp; Action</a>
         <a class="nav-link hide-sm" href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">中文</a>
         <a class="nav-link" href="https://github.com/xixihhhh/uiproof">GitHub</a>
@@ -414,14 +414,13 @@
             </svg>
             <span>Post-PixelLeak Proof Gate · v0.4.0 · Dual Themes &amp; Web Vitals</span>
           </div>
-          <h1>Stop letting Coding Agents lie about UI.</h1>
+          <h1>Catch missing text and layout shifts.</h1>
           <p class="hero-lead">
-            Check light and dark themes, locate layout shifts and compare saved baselines across breakpoints.
-            Review contrast, keyboard focus, LCP and long tasks in an offline report. CI shares only counts by default.
+            In 10 seconds, open <strong>dark-bug → dark</strong> to see the missing order total. Select <strong>jump</strong> to see the order move 238 px. Its CLS of <strong>0.203</strong> exceeds the 0.1 limit.
           </p>
           <div class="cta-row">
-            <a class="btn btn-primary" href="assets/demo-report.html">Open 3-Mode Proof Studio →</a>
-            <a class="btn btn-secondary" href="assets/vitals-report.html">Explore Web Vitals →</a>
+            <a class="btn btn-primary" href="assets/vitals-report.html">Dual themes + CLS · 128 KB →</a>
+            <a class="btn btn-secondary" href="assets/demo-report.html">3-Mode Studio · 9.1 MB →</a>
           </div>
           <div class="cmd-strip">
             <code id="hero-cmd">brew install xixihhhh/tap/uiproof &amp;&amp; uiproof matrix http://localhost:3000 --widths 375,768,1280,1440 --themes light,dark --vitals --out proof</code>
@@ -471,7 +470,7 @@
         <div class="gallery-mat">
           <div class="mat-bar">
             <span>FIG. 01 · INTERACTIVE 3-MODE PROOF STUDIO WALKTHROUGH (SWIPE · ONION-SKIN · MOBILE · DARK)</span>
-            <a class="mat-link" href="assets/demo-report.html">Open Live 3-Mode Proof Studio HTML ↗</a>
+            <a class="mat-link" href="assets/demo-report.html">Open 3-Mode Studio · 9.1 MB ↗</a>
           </div>
           <div class="mat-well">
             <img src="assets/demo.gif" alt="Real interactive uiproof 3-mode offline Proof Studio walkthrough — Swipe Slider across broken vs fixed modal, Onion-Skin Blend, Desktop/Mobile switcher, and Light/Dark toggle" />
@@ -534,8 +533,9 @@
       <div class="wrap">
         <div class="section-kicker">Integration / 10 Seconds</div>
         <div class="section-head">
-          <h2>Drop straight into your Coding Agent or GitHub Actions gate.</h2>
+          <h2>Run a browser check locally or in CI.</h2>
         </div>
+        <p class="hero-lead"><code>uiproof init</code> only writes <code>uiproof.config.json</code>. Install Chrome, Edge or Chromium locally and run <code>prove</code> or <code>suite</code> to capture screenshots. The <a href="https://github.com/xixihhhh/uiproof/blob/main/examples/demo-app/vitals.yaml">vitals.yaml</a> suite includes broken pages on purpose. Exit code <strong>1</strong> means the checks caught them. Code <strong>2</strong> signals a setup or execution error.</p>
         <div class="setup-box">
           <div class="setup-tabs">
             <div class="tab-list" role="tablist">
@@ -687,7 +687,8 @@ jobs:
     <span>MIT LICENSE · UIPROOF v0.4.0 · BY @XIXIHHHH</span>
     <div class="foot-links">
       <a href="https://github.com/xixihhhh/uiproof">GitHub</a>
-      <a href="assets/demo-report.html">3-Mode Proof Studio</a>
+      <a href="assets/vitals-report.html">Dual themes + CLS · 128 KB</a>
+      <a href="assets/demo-report.html">3-Mode Studio · 9.1 MB</a>
       <a href="https://github.com/xixihhhh/uiproof/blob/main/SECURITY.md">Security Policy</a>
       <a href="https://github.com/xixihhhh/uiproof/blob/main/README.zh-CN.md">简体中文</a>
     </div>

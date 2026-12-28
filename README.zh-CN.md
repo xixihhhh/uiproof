@@ -2,7 +2,9 @@
 
 # uiproof
 
-**别再让 Coding Agent 骗你「弹窗已经居中了」——也别再线上翻车暗黑模式黑字配黑底、移动端横向溢出或把内部截图泄露到公开仓库（Post-PixelLeak）。**
+**[打开双主题 + CLS 轻量报告 · 128 KB](https://xixihhhh.github.io/uiproof/assets/vitals-report.html)**
+
+用 10 秒看两处拦截。选 **dark-bug → dark**，订单总额在暗色下消失。再选 **jump**，订单区下移 238 像素，这次测得的 CLS 为 **0.203**，超过 0.1 阈值。
 
 面向 **Claude Code**、**Codex**、**Cursor** 的本地优先交互式视觉验收、双主题明暗 CDP 验收、4 断点响应式矩阵、WCAG 2.1 AA / 键盘焦点探测、本地黄金基线与 PR 证据门禁工具。
 
@@ -11,13 +13,13 @@
 [![Release](https://img.shields.io/github/v/release/xixihhhh/uiproof?display_name=tag)](https://github.com/xixihhhh/uiproof/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803D.svg)](LICENSE)
 
-[在线 3 模式交互对比工作室](https://xixihhhh.github.io/uiproof/assets/demo-report.html) · [项目官网](https://xixihhhh.github.io/uiproof/) · [English README](README.md) · [安全策略](SECURITY.md)
+[项目官网](https://xixihhhh.github.io/uiproof/) · [English README](README.md) · [安全策略](SECURITY.md)
 
 </div>
 
 ---
 
-### 真实交互演示：3 模式离线对比工作室（基于 [`examples/demo-app/`](examples/demo-app/) 实跑 `uiproof diff`）
+### 3 模式离线对比工作室 · 9.1 MB（基于 [`examples/demo-app/`](examples/demo-app/) 实跑 `uiproof diff`）
 
 <p align="center">
   <a href="https://xixihhhh.github.io/uiproof/assets/demo-report.html">
@@ -31,7 +33,9 @@
 
 ## v0.4.0 同时检查亮暗主题和页面跳动
 
-[打开双主题交互报告](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [本地测试页](examples/demo-app/vitals.html) · [YAML 配置](examples/demo-app/vitals.yaml)
+[打开 128 KB 双主题报告](https://xixihhhh.github.io/uiproof/assets/vitals-report.html) · [本地测试页](examples/demo-app/vitals.html) · [YAML 配置](examples/demo-app/vitals.yaml)
+
+`uiproof init` 只生成 `uiproof.config.json`，不会截图。实测需在本机安装 Chrome、Edge 或 Chromium，再运行 `prove`、`matrix` 或 `suite`。以下命令在装好 CLI 后从仓库根目录执行。**反例套件 `vitals.yaml` 返回退出码 `1` 是正常拦截**，其中故意放入了有问题的页面。退出码 `2` 才表示配置或执行出错。
 
 ```bash
 uiproof suite examples/demo-app/vitals.yaml --themes light,dark --vitals --out proof
@@ -43,7 +47,7 @@ uiproof baseline save receipt examples/demo-app/vitals.html --themes light,dark
 uiproof baseline compare receipt 'examples/demo-app/vitals.html#dark-bug' --themes light,dark --out diff
 ```
 
-示例故意触发退出码 1。打开 `proof/report.html`，在同一路由、视口和检查点切换主题。稳定页正常，跳动页会定位到订单区，暗色反例会同时报出金额隐藏和配送文字对比度不足。`check`、`suite`、`matrix`、`diff` 和基线命令均可指定主题。命令行优先于路由设置。使用套件基线时，两条命令都指定 `--config routes.yaml`，每个主题单独比对，缺失和多余的截图都会报错。主题间的动态内容和有意替换的文字需人工复核。
+打开 `proof/report.html`，在同一路由、视口和检查点切换主题。稳定页正常，跳动页会定位到订单区，暗色反例会同时报出金额隐藏和配送文字对比度不足。`check`、`suite`、`matrix`、`diff` 和基线命令均可指定主题。命令行优先于路由设置。使用套件基线时，两条命令都指定 `--config routes.yaml`，每个主题单独比对，缺失和多余的截图都会报错。主题间的动态内容和有意替换的文字需人工复核。
 
 `--vitals` 在导航前开始观察，在每个检查点或最后状态额外等待一秒。可在 JSON 或 YAML 设置 `vitalsWaitMs`，也可以增加 `wait` 步骤。CLS 按最严重的连续偏移窗口计分，忽略近期输入引发的偏移。JSON 保留该窗口最大的十次偏移、元素位置、最近测得的 LCP 和长任务统计。数据限于当前顶层页面和观察时段，完整导航会重新计量，无法测得的 LCP 记为 null。
 
@@ -64,7 +68,7 @@ uiproof baseline compare receipt 'examples/demo-app/vitals.html#dark-bug' --them
 
 ## 10 秒快速上手
 
-自动复用本机 Chrome / Edge / Chromium（macOS 自动附带 `--use-mock-keychain` 不弹钥匙串弹窗）：
+先在 `http://localhost:3000` 启动应用，或把下方地址换成你的页面。UIProof 会查找本机已安装的 Chrome、Edge 或 Chromium。`uiproof init` 只生成配置，用 `prove` 才会实测并截图。
 
 ```bash
 # 方式 1：通过 Homebrew 安装
@@ -93,7 +97,7 @@ npx -y --package https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/ui
 git clone https://github.com/xixihhhh/uiproof.git && cd uiproof
 npm install && npm run build
 
-# 1. 检测修复前页面（<400 Token 抓出弹窗偏移、点击遮挡、390px 溢出、WCAG 对比度、吸顶焦点遮挡）
+# 1. 检测修复前页面，预期退出码为 1（<400 Token 抓出弹窗偏移、点击遮挡、390px 溢出、WCAG 对比度、吸顶焦点遮挡）
 node dist/cli.js check examples/demo-app/before-broken.html \
   --config examples/demo-app/uiproof.config.json \
   --format agent
