@@ -51,6 +51,14 @@ describe("built-in 8-tool stdio MCP server", () => {
       "uiproof_run_suite",
       "uiproof_stress_test",
     ]);
+    for (const tool of tools) {
+      expect(typeof tool.annotations?.title).toBe("string");
+      expect((tool.annotations?.title ?? "").length).toBeGreaterThan(0);
+      expect(typeof tool.annotations?.readOnlyHint).toBe("boolean");
+      expect(typeof tool.annotations?.destructiveHint).toBe("boolean");
+      expect(typeof tool.annotations?.idempotentHint).toBe("boolean");
+      expect(typeof tool.annotations?.openWorldHint).toBe("boolean");
+    }
   });
 
   it("executes uiproof_audit_a11y over real stdio JSON-RPC and catches WCAG + focus bugs", async () => {

@@ -10,7 +10,7 @@ import type {
   ViewportSpec,
 } from "./types.js";
 
-export const UIPROOF_VERSION = "0.4.0";
+export const UIPROOF_VERSION = "0.4.1";
 
 export const DEFAULT_MATRIX_WIDTHS = [375, 768, 1280, 1440] as const;
 export const DEFAULT_TOUCH_TARGET_MIN_PX = 44;

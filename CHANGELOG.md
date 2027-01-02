@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-02
+
+- **Full MCP 2026 Tool Annotations (8/8 tools)**: Added `annotations` (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 8 stdio MCP tools (`uiproof_check`, `uiproof_diff`, `uiproof_probe_interaction`, `uiproof_stress_test`, `uiproof_audit_a11y`, `uiproof_baseline_compare`, `uiproof_run_suite`, `uiproof_matrix`) and added explicit boolean-hint assertions in `tests/mcp.test.ts`.
+- **Official Plugin Directory Icon**: Added a bespoke 512×512 PNG dual-theme brand icon (`.claude-plugin/icon.png`) declared in `.claude-plugin/plugin.json`, passing `claude plugin validate --strict .` with 0 `ICON_MISSING`.
+
 ## [0.4.0] - 2026-12-27
 
 - Paired light and dark suites, theme-specific baselines, offline theme filters and missing text findings.

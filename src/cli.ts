@@ -707,7 +707,7 @@ program
 
 program
   .command("init")
-  .description("Create a starter v0.4.0 uiproof.config.json in the current directory")
+  .description("Create a starter v0.4.1 uiproof.config.json in the current directory")
   .action(() => {
     const dest = path.resolve(process.cwd(), "uiproof.config.json");
     if (fs.existsSync(dest)) {

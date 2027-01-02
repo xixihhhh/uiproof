@@ -76,6 +76,13 @@ export function createUiproofMcpServer(): McpServer {
       maskCurrency: z.boolean().optional().describe("Also mask currency figures ($1,234.56)"),
       outDir: z.string().optional().describe("Local directory for redacted screenshots & dual-theme proof sheet (default: .uiproof)"),
     },
+    {
+      title: "Check UI Layout & Contrast",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async (args) => {
       const report = await runCheck({
         vitals: args.vitals,
@@ -141,6 +148,13 @@ export function createUiproofMcpServer(): McpServer {
       outDir: z.string().optional().describe("Output directory (default: .uiproof)"),
       title: z.string().optional().describe("Optional title for the proof strip & HTML report"),
     },
+    {
+      title: "Diff Before & After UI",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async (args) => {
       const report = await runDiff({
         before: args.before,
@@ -182,6 +196,13 @@ export function createUiproofMcpServer(): McpServer {
       themes: z.string().optional().describe("Comma-separated themes: 'light', 'dark', or 'light,dark'"),
       outDir: z.string().optional().describe("Optional local output directory for screenshots"),
     },
+    {
+      title: "Probe UI Interaction",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async (args) => {
       const report = await runCheck({
         target: args.target,
@@ -219,6 +240,13 @@ export function createUiproofMcpServer(): McpServer {
         .describe("Optional CSS selectors to inject worst-case strings into"),
       steps: z.string().optional().describe("Optional steps to run before stress probing"),
     },
+    {
+      title: "Stress-Test UI Layout",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async (args) => {
       const report = await runCheck({
         target: args.target,
@@ -254,6 +282,13 @@ export function createUiproofMcpServer(): McpServer {
       wcagContrast: z.boolean().optional().describe("Run WCAG 2.1 AA contrast probe (default: true)"),
       keyboardFocus: z.boolean().optional().describe("Run real Tab focus & sticky-header occlusion probe (default: true)"),
       fontLoad: z.boolean().optional().describe("Run document.fonts load & fallback probe (default: true)"),
+    },
+    {
+      title: "Audit UI Accessibility",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
     },
     async (args) => {
       const report = await runCheck({
@@ -347,6 +382,13 @@ export function createUiproofMcpServer(): McpServer {
         .optional()
         .describe("Max allowed diff percentage before failing (default: 0.5)"),
       outDir: z.string().optional().describe("Optional output dir for diff PNGs & HTML studio"),
+    },
+    {
+      title: "Compare or Update Golden Baseline",
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
     },
     async (args) => {
       const action = args.action ?? "compare";
@@ -443,6 +485,13 @@ export function createUiproofMcpServer(): McpServer {
       outDir: z.string().optional().describe("Optional output directory for screenshots & suite-report.json"),
       privacy: z.boolean().optional().describe("Enable Post-PixelLeak Privacy Shield (default: true)"),
     },
+    {
+      title: "Run UI Verification Suite",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     async (args) => {
       const parsedConfig = args.configJson
         ? (JSON.parse(args.configJson) as UiproofConfigFile)
@@ -514,6 +563,13 @@ export function createUiproofMcpServer(): McpServer {
         .optional()
         .describe("Output directory for matrix-proof-sheet.png & matrix-report.json (default: .uiproof)"),
       title: z.string().optional().describe("Optional title for the Responsive Proof Sheet PNG"),
+    },
+    {
+      title: "Run Responsive Matrix Proof",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
     },
     async (args) => {
       const report = await runMatrix({

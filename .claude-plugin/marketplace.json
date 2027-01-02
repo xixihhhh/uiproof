@@ -12,7 +12,7 @@
       "name": "uiproof",
       "source": "./skills",
       "description": "Local-first interactive visual verification, dual-theme Light/Dark CDP proof (--themes light,dark), 4-viewport responsive breakpoint matrix (375/768/1280/1440), WCAG 2.1 AA contrast, keyboard Tab focus & sticky-header occlusion, golden baselines & Post-PixelLeak PR proof gate for Coding Agents. Features multi-route declarative suites, dynamic --mask diffing, 3-mode offline Proof Studio HTML, reusable GitHub Action, <400-token repair payloads, and an 8-tool stdio MCP server.",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "author": {
         "name": "xixihhhh"
       },
@@ -39,7 +39,7 @@
           "args": [
             "-y",
             "--package",
-            "https://github.com/xixihhhh/uiproof/releases/download/v0.4.0/uiproof-0.4.0.tgz",
+            "https://github.com/xixihhhh/uiproof/releases/download/v0.4.1/uiproof-0.4.1.tgz",
             "uiproof",
             "mcp"
           ]
